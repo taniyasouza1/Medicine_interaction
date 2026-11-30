@@ -1,0 +1,1 @@
+{"model": "gpt-5.2", "prompt": "Compound 1:\nName: Azelaic Acid\nSMILES: OC(=O)CCCCCCCC(O)=O\n\nCompound 2:\nName: Maprotiline\nSMILES: CNCCCC12CCC(C3=CC=CC=C13)C1=CC=CC=C21\n\nIs there a documented drug-drug interaction between Compound 1 and Compound 2? Reply with the JSON object only.", "raw": "{\"interaction\":false,\"confidence\":0.22,\"mechanism\":\"none known\"}"}

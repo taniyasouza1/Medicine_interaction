@@ -1,0 +1,1 @@
+{"model": "gpt-5.2", "prompt": "Compound 1:\nName: Risedronate\nSMILES: OC(CC1=CN=CC=C1)(P(O)(O)=O)P(O)(O)=O\n\nCompound 2:\nName: Mephentermine\nSMILES: CNC(C)(C)CC1=CC=CC=C1\n\nIs there a documented drug-drug interaction between Compound 1 and Compound 2? Reply with the JSON object only.", "raw": "{\"interaction\":false,\"confidence\":0.42,\"mechanism\":\"none known\"}"}

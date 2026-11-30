@@ -166,6 +166,83 @@ def sample_negatives(
     return neg
 
 
+def sample_negatives_edge_swap(
+    pairs: pd.DataFrame,
+    ratio: float = 1.0,
+    seed: int = 0,
+    swaps_per_edge: int = 10,
+) -> pd.DataFrame:
+    """Configuration-model negatives via degree-preserving double-edge swaps.
+
+    Why this exists
+    ---------------
+    Measured result (experiments/exp01): 'degree_matched' sampling did NOT
+    remove the popularity shortcut on cold-drug splits. A chemistry-free
+    degree-only classifier still reached AUROC 0.705 there. The reason is that
+    drawing the two endpoints INDEPENDENTLY with probability proportional to
+    degree reproduces the marginal degree distribution but not the JOINT one:
+    documented interactions are assortative (well-studied drugs are
+    disproportionately studied against each other), and that correlation
+    survives as usable signal.
+
+    The fix is the standard configuration-model null. Repeatedly pick two edges
+    (a,b) and (c,d) and rewire them to (a,d) and (c,b). Each swap leaves every
+    node's degree EXACTLY unchanged while randomising who is connected to whom.
+    After enough swaps the result is a uniform draw from graphs with the same
+    degree sequence. Rewired edges absent from the original graph are negatives
+    whose degree structure -- marginal and joint -- matches the positives by
+    construction.
+
+    A degree-only model should score ~0.5 AUROC against these. If it does not,
+    the residual is something other than degree and must be investigated rather
+    than assumed away.
+    """
+    rng = np.random.default_rng(seed)
+    edges = list(zip(pairs["drug1"], pairs["drug2"]))
+    original = set(edges)
+    cur = [list(e) for e in edges]
+    present = set(original)
+
+    n_swaps = int(len(edges) * swaps_per_edge)
+    m = len(cur)
+    accepted = 0
+    for _ in range(n_swaps):
+        i, j = int(rng.integers(m)), int(rng.integers(m))
+        if i == j:
+            continue
+        a, b = cur[i]
+        c, d = cur[j]
+        if len({a, b, c, d}) < 4:
+            continue
+        n1 = (a, d) if a < d else (d, a)
+        n2 = (c, b) if c < b else (b, c)
+        if n1 in present or n2 in present:
+            continue
+        o1 = (a, b) if a < b else (b, a)
+        o2 = (c, d) if c < d else (d, c)
+        present.discard(o1)
+        present.discard(o2)
+        present.add(n1)
+        present.add(n2)
+        cur[i] = list(n1)
+        cur[j] = list(n2)
+        accepted += 1
+
+    candidates = sorted(present - original)
+    n_target = int(len(pairs) * ratio)
+    if len(candidates) > n_target:
+        idx = rng.choice(len(candidates), size=n_target, replace=False)
+        candidates = [candidates[k] for k in idx]
+    print(f"[edge_swap] {accepted}/{n_swaps} swaps accepted, "
+          f"{len(candidates)} negatives (target {n_target})")
+
+    neg = pd.DataFrame(candidates, columns=["drug1", "drug2"])
+    neg["n_types"] = 0
+    neg["types"] = ""
+    neg["y"] = 0
+    return neg
+
+
 def build_binary_dataset(
     strategy: str = "degree_matched",
     ratio: float = 1.0,
@@ -173,7 +250,10 @@ def build_binary_dataset(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Positives + sampled negatives, shuffled."""
     pairs, drugs = load_drugbank_positives()
-    neg = sample_negatives(pairs, drugs, strategy=strategy, ratio=ratio, seed=seed)
+    if strategy == "edge_swap":
+        neg = sample_negatives_edge_swap(pairs, ratio=ratio, seed=seed)
+    else:
+        neg = sample_negatives(pairs, drugs, strategy=strategy, ratio=ratio, seed=seed)
     ds = pd.concat([pairs, neg], ignore_index=True)
     ds = ds.sample(frac=1.0, random_state=seed).reset_index(drop=True)
     return ds, drugs
