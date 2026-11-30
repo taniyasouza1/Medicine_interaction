@@ -1,0 +1,70 @@
+{
+  "meta": {
+    "name_resolution_rate": 0.9752808988764045,
+    "n_candidates": 303,
+    "n_eval": 40,
+    "pos_rate": 0.5
+  },
+  "results": [
+    {
+      "n": 40,
+      "accuracy": 0.5,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "mcc": 0.0,
+      "specificity": 1.0,
+      "tp": 0,
+      "fp": 0,
+      "tn": 20,
+      "fn": 20,
+      "model": "gpt-5.2",
+      "condition": "blinded",
+      "accuracy_ci_low": 0.35,
+      "accuracy_ci_high": 0.65,
+      "unparseable": 0,
+      "mean_confidence": 0.193,
+      "positive_rate": 0.0
+    },
+    {
+      "n": 40,
+      "accuracy": 0.575,
+      "precision": 1.0,
+      "recall": 0.15,
+      "f1": 0.2608695652173913,
+      "mcc": 0.2847473987257497,
+      "specificity": 1.0,
+      "tp": 3,
+      "fp": 0,
+      "tn": 20,
+      "fn": 17,
+      "model": "gpt-5.2",
+      "condition": "named",
+      "accuracy_ci_low": 0.425,
+      "accuracy_ci_high": 0.725,
+      "unparseable": 0,
+      "mean_confidence": 0.355,
+      "positive_rate": 0.075
+    },
+    {
+      "n": 40,
+      "accuracy": 0.5,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "mcc": 0.0,
+      "specificity": 1.0,
+      "tp": 0,
+      "fp": 0,
+      "tn": 20,
+      "fn": 20,
+      "model": "gpt-5.2",
+      "condition": "pseudonymised",
+      "accuracy_ci_low": 0.35,
+      "accuracy_ci_high": 0.65,
+      "unparseable": 0,
+      "mean_confidence": 0.14275,
+      "positive_rate": 0.0
+    }
+  ]
+}
