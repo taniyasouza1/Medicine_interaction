@@ -9,3 +9,8 @@ statsmodels==0.15.0
 openai==2.54.0
 anthropic==2.14.0
 neuro-san==0.7.27
+
+# PDF report generator
+reportlab==5.1.2
+pypdf
+pypdfium2

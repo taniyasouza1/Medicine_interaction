@@ -1,0 +1,47 @@
+[features] 1/1706 SMILES failed to parse -> zero vectors
+[   0.4s] uniform         random     train= 56000 test= 16000 pos_rate=0.506
+      chemistry    acc=0.777 auroc=0.857 mcc=0.554
+      degree_only  acc=0.822 auroc=0.900 mcc=0.645
+[  87.1s] uniform         cold_one   train= 38889 test= 22917 pos_rate=0.509
+      chemistry    acc=0.714 auroc=0.794 mcc=0.432
+      degree_only  acc=0.815 auroc=0.892 mcc=0.631
+[ 174.2s] uniform         cold_both  train= 38889 test=  3315 pos_rate=0.530
+      chemistry    acc=0.634 auroc=0.720 mcc=0.294
+      degree_only  acc=0.822 auroc=0.894 mcc=0.644
+[features] 1/1706 SMILES failed to parse -> zero vectors
+[ 218.1s] degree_matched  random     train= 56000 test= 16000 pos_rate=0.506
+      chemistry    acc=0.661 auroc=0.722 mcc=0.323
+      degree_only  acc=0.660 auroc=0.723 mcc=0.320
+[ 298.4s] degree_matched  cold_one   train= 39087 test= 22847 pos_rate=0.510
+      chemistry    acc=0.622 auroc=0.674 mcc=0.252
+      degree_only  acc=0.646 auroc=0.705 mcc=0.292
+[ 383.7s] degree_matched  cold_both  train= 39087 test=  3414 pos_rate=0.514
+      chemistry    acc=0.576 auroc=0.619 mcc=0.167
+      degree_only  acc=0.644 auroc=0.705 mcc=0.287
+[edge_swap] 519679/1914020 swaps accepted, 116972 negatives (target 191402)
+[features] 1/1706 SMILES failed to parse -> zero vectors
+[ 430.2s] edge_swap       random     train= 56000 test= 16000 pos_rate=0.620
+      chemistry    acc=0.664 auroc=0.704 mcc=0.231
+      degree_only  acc=0.662 auroc=0.687 mcc=0.232
+[ 508.2s] edge_swap       cold_one   train= 39096 test= 22947 pos_rate=0.623
+      chemistry    acc=0.650 auroc=0.658 mcc=0.189
+      degree_only  acc=0.655 auroc=0.677 mcc=0.207
+[ 588.0s] edge_swap       cold_both  train= 39096 test=  3272 pos_rate=0.630
+      chemistry    acc=0.631 auroc=0.606 mcc=0.142
+      degree_only  acc=0.642 auroc=0.661 mcc=0.162
+
+Wrote /Users/2536365/dev/ns-ddi-dti/results/exp01_negative_sampling.json
+Wrote /Users/2536365/dev/ns-ddi-dti/paper/tables/table1_negative_sampling.md
+
+                               accuracy                 auroc                   mcc            
+features                      chemistry degree_only chemistry degree_only chemistry degree_only
+negative_sampler split_regime                                                                  
+degree_matched   cold_both        0.576       0.644     0.619       0.705     0.167       0.287
+                 cold_one         0.622       0.646     0.674       0.705     0.252       0.292
+                 random           0.661       0.660     0.722       0.723     0.323       0.320
+edge_swap        cold_both        0.631       0.642     0.606       0.661     0.142       0.162
+                 cold_one         0.650       0.655     0.658       0.677     0.189       0.207
+                 random           0.664       0.662     0.704       0.687     0.231       0.232
+uniform          cold_both        0.634       0.822     0.720       0.894     0.294       0.644
+                 cold_one         0.714       0.815     0.794       0.892     0.432       0.631
+                 random           0.777       0.822     0.857       0.900     0.554       0.645
