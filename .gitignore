@@ -1,0 +1,10 @@
+venv/
+.env
+__pycache__/
+*.pyc
+.DS_Store
+data/**/*.csv
+data/**/*.tab
+data/**/*.pkl
+davis_*.csv
+results/logs/*.jsonl

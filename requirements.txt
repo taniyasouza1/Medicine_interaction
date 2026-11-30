@@ -1,0 +1,10 @@
+# Pinned for reproducibility. Python 3.12.16
+PyTDC==1.0.0
+rdkit==2023.9.6
+scikit-learn==1.2.2
+pandas==2.3.3
+numpy==1.26.4
+scipy==1.17.1
+statsmodels==0.15.0
+openai==2.54.0
+neuro-san==0.7.27
