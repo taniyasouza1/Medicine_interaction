@@ -34,24 +34,65 @@ LOG_PATH = REPO_ROOT / "results" / "logs" / "judge_calls.jsonl"
 
 CONDITIONS = ("named", "blinded", "pseudonymised")
 
-SYSTEM = """You are a clinical pharmacology expert assessing whether two compounds \
+_FORMAT = """Answer with a JSON object and nothing else:
+{"interaction": true or false, "confidence": a number from 0.0 to 1.0, \
+"mechanism": "one sentence naming the specific mechanism, or 'none known'"}"""
+
+# ---------------------------------------------------------------------------
+# Prompt variants -- a measured variable, not a fixed choice.
+#
+# The pilot run (results/exp02_pilot.csv) exposed this as load-bearing. Under
+# the 'conservative' prompt the judge answered "interaction" 3 times in 40 in
+# the named condition and ZERO times in 40 in both blinded conditions, on a set
+# that is 50% positive. An accuracy of 0.500 there is a constant predictor, not
+# a measurement, and it puts the blinding contrast on a floor.
+#
+# The culprit was the final sentence of 'conservative', which instructs the
+# model to decline rather than guess. Keeping all three variants lets us report
+# how much of a panel's behaviour is driven by prompt framing rather than by
+# pharmacological evidence -- which is itself a reliability finding.
+# ---------------------------------------------------------------------------
+
+PROMPTS = {
+    "conservative": """You are a clinical pharmacology expert assessing whether two compounds \
 have a documented pharmacokinetic or pharmacodynamic drug-drug interaction.
 
-Answer with a JSON object and nothing else:
-{"interaction": true or false, "confidence": a number from 0.0 to 1.0, \
-"mechanism": "one sentence naming the specific mechanism, or 'none known'"}
+{fmt}
 
 Judge only whether an interaction is DOCUMENTED in the pharmacological \
 literature. Base your confidence on the strength of your evidence, not on how \
 plausible the pairing sounds. If you have no specific knowledge of these \
 compounds, say so with a low confidence rather than guessing from structure \
-alone."""
+alone.""",
+
+    "neutral": """You are a clinical pharmacology expert assessing whether two compounds \
+have a pharmacokinetic or pharmacodynamic drug-drug interaction.
+
+{fmt}
+
+Give your best assessment. Report your genuine confidence.""",
+
+    "balanced_prior": """You are a clinical pharmacology expert assessing whether two compounds \
+have a pharmacokinetic or pharmacodynamic drug-drug interaction.
+
+{fmt}
+
+You are reviewing a set of compound pairs in which roughly half do interact and \
+roughly half do not. Judge each pair on its merits and report your genuine \
+confidence.""",
+}
+
+for _k in PROMPTS:
+    PROMPTS[_k] = PROMPTS[_k].format(fmt=_FORMAT)
+
+DEFAULT_PROMPT = "neutral"
 
 
 @dataclass
 class JudgeVerdict:
     model: str
     condition: str
+    prompt_variant: str
     drug1: str
     drug2: str
     label: int | None          # 1 interaction, 0 none, None unparseable
@@ -99,36 +140,39 @@ def render_prompt(condition: str, d1: dict, d2: dict) -> str:
 # Backends
 # --------------------------------------------------------------------------
 
-def _cache_key(model: str, prompt: str) -> str:
-    return hashlib.sha256(f"{model}\x00{prompt}".encode()).hexdigest()[:32]
+def _cache_key(model: str, system: str, prompt: str) -> str:
+    """Key covers the SYSTEM prompt too: changing a prompt variant must
+    produce new calls rather than silently reusing cached ones."""
+    return hashlib.sha256(
+        f"{model}\x00{system}\x00{prompt}".encode()).hexdigest()[:32]
 
 
-def _call_openai(model: str, prompt: str) -> str:
+def _call_openai(model: str, system: str, prompt: str) -> str:
     from openai import OpenAI
     client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
     r = client.chat.completions.create(
         model=model,
-        messages=[{"role": "system", "content": SYSTEM},
+        messages=[{"role": "system", "content": system},
                   {"role": "user", "content": prompt}],
     )
     return r.choices[0].message.content or ""
 
 
-def _call_anthropic(model: str, prompt: str) -> str:
+def _call_anthropic(model: str, system: str, prompt: str) -> str:
     import anthropic
     client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
     r = client.messages.create(
-        model=model, max_tokens=400, system=SYSTEM,
+        model=model, max_tokens=400, system=system,
         messages=[{"role": "user", "content": prompt}],
     )
     return "".join(b.text for b in r.content if b.type == "text")
 
 
-def _dispatch(model: str, prompt: str) -> str:
+def _dispatch(model: str, system: str, prompt: str) -> str:
     if model.startswith(("gpt", "o1", "o3", "o4")):
-        return _call_openai(model, prompt)
+        return _call_openai(model, system, prompt)
     if model.startswith("claude"):
-        return _call_anthropic(model, prompt)
+        return _call_anthropic(model, system, prompt)
     raise ValueError(f"no backend for model {model!r}")
 
 
@@ -169,9 +213,13 @@ def parse_verdict(raw: str) -> tuple[int | None, float | None, str]:
 # --------------------------------------------------------------------------
 
 def ask_judge(model: str, condition: str, d1: dict, d2: dict,
+              prompt_variant: str = DEFAULT_PROMPT,
               use_cache: bool = True) -> JudgeVerdict:
+    if prompt_variant not in PROMPTS:
+        raise ValueError(f"unknown prompt variant {prompt_variant!r}")
+    system = PROMPTS[prompt_variant]
     prompt = render_prompt(condition, d1, d2)
-    key = _cache_key(model, prompt)
+    key = _cache_key(model, system, prompt)
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     cpath = CACHE_DIR / f"{key}.json"
 
@@ -181,16 +229,18 @@ def ask_judge(model: str, condition: str, d1: dict, d2: dict,
     else:
         t0 = time.time()
         try:
-            raw = _dispatch(model, prompt)
+            raw = _dispatch(model, system, prompt)
         except Exception as e:
             raw = f"<error: {type(e).__name__}: {e}>"
         dt = time.time() - t0
-        cpath.write_text(json.dumps({"model": model, "prompt": prompt, "raw": raw}))
+        cpath.write_text(json.dumps({"model": model, "system": system,
+                                     "prompt": prompt, "raw": raw}))
         cached = False
 
     label, conf, mech = parse_verdict(raw)
     v = JudgeVerdict(
-        model=model, condition=condition, drug1=d1["drug_id"], drug2=d2["drug_id"],
+        model=model, condition=condition, prompt_variant=prompt_variant,
+        drug1=d1["drug_id"], drug2=d2["drug_id"],
         label=label, confidence=conf, mechanism=mech, raw=raw,
         cached=cached, latency_s=dt,
     )

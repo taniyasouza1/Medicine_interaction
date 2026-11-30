@@ -49,7 +49,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.ddi.data import build_binary_dataset, make_splits, SplitSpec
 from src.ddi.names import build_name_table, pseudonym
-from src.ddi.judges import ask_judge, CONDITIONS
+from src.ddi.judges import ask_judge, CONDITIONS, PROMPTS
 from src.ddi.evaluate import binary_metrics, bootstrap_ci
 
 REPO = Path(__file__).resolve().parents[1]
@@ -128,11 +128,17 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--pilot", action="store_true")
     ap.add_argument("--n", type=int, default=300)
+    ap.add_argument("--prompts", default="conservative,neutral,balanced_prior",
+                    help="comma-separated prompt variants to sweep")
     args = ap.parse_args()
 
     load_env()
     n = 40 if args.pilot else args.n
     models = PILOT_MODELS if args.pilot else FULL_MODELS
+    variants = [v.strip() for v in args.prompts.split(',') if v.strip()]
+    for v in variants:
+        if v not in PROMPTS:
+            raise SystemExit(f'unknown prompt variant: {v}')
 
     ev, (meta, info) = build_eval_set(n)
     print(f"[exp02] eval set: {meta}")
@@ -141,14 +147,15 @@ def main():
         return
 
     records = []
-    total = len(ev) * len(models) * len(CONDITIONS)
+    total = len(ev) * len(models) * len(CONDITIONS) * len(variants)
     done = 0
     for model in models:
+      for variant in variants:
         for condition in CONDITIONS:
             for r in ev.itertuples():
                 d1 = drug_record(r.drug1, info)
                 d2 = drug_record(r.drug2, info)
-                v = ask_judge(model, condition, d1, d2)
+                v = ask_judge(model, condition, d1, d2, prompt_variant=variant)
                 records.append({
                     **v.as_dict(),
                     "y_true": int(r.y),
@@ -158,7 +165,7 @@ def main():
                 done += 1
                 if done % 50 == 0:
                     print(f"  {done}/{total} calls")
-            print(f"[exp02] finished {model} / {condition}")
+            print(f"[exp02] finished {model} / {variant} / {condition}")
 
     df = pd.DataFrame(records)
     raw_path = REPO / "results" / ("exp02_pilot.csv" if args.pilot else "exp02_full.csv")
@@ -167,7 +174,7 @@ def main():
 
     # --- Analysis -------------------------------------------------------
     rows = []
-    for (model, condition), g in df.groupby(["model", "condition"]):
+    for (model, variant, condition), g in df.groupby(["model", "prompt_variant", "condition"]):
         parsed = g[g.label.notna()]
         unparse = len(g) - len(parsed)
         if len(parsed) == 0:
@@ -175,7 +182,7 @@ def main():
         m = binary_metrics(parsed.y_true.values, parsed.label.values.astype(int))
         lo, hi = bootstrap_ci(parsed.y_true.values, parsed.label.values.astype(int),
                               "accuracy", n_boot=2000, seed=SEED)
-        m.update(model=model, condition=condition,
+        m.update(model=model, prompt_variant=variant, condition=condition,
                  accuracy_ci_low=lo, accuracy_ci_high=hi,
                  unparseable=unparse,
                  mean_confidence=float(parsed.confidence.dropna().mean())
@@ -187,7 +194,7 @@ def main():
     out = REPO / "results" / ("exp02_pilot_summary.json" if args.pilot else "exp02_summary.json")
     out.write_text(json.dumps({"meta": meta, "results": rows}, indent=2))
 
-    cols = ["model", "condition", "n", "accuracy", "accuracy_ci_low",
+    cols = ["model", "prompt_variant", "condition", "n", "accuracy", "accuracy_ci_low",
             "accuracy_ci_high", "f1", "mcc", "positive_rate", "unparseable"]
     print("\n" + summary[cols].round(3).to_string(index=False))
 
