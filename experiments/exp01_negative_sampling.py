@@ -62,7 +62,7 @@ def main():
     rows = []
     t0 = time.time()
 
-    for strategy in ["uniform", "degree_matched", "edge_swap"]:
+    for strategy in ["uniform", "degree_matched", "edge_swap", "stratum_matched"]:
         ds_full, drugs = build_binary_dataset(strategy=strategy, ratio=1.0, seed=SEED)
         if len(ds_full) > N_SUBSAMPLE:
             ds_full = ds_full.sample(n=N_SUBSAMPLE, random_state=SEED).reset_index(drop=True)

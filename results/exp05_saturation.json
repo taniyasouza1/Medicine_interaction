@@ -1,0 +1,55 @@
+{
+  "n_drugs": 1706,
+  "n_pairs": 191402,
+  "rows": [
+    {
+      "subset": "top 25",
+      "k": 25,
+      "documented": 300,
+      "possible": 300,
+      "saturation": 1.0
+    },
+    {
+      "subset": "top 50",
+      "k": 50,
+      "documented": 1208,
+      "possible": 1225,
+      "saturation": 0.9861224489795918
+    },
+    {
+      "subset": "top 100",
+      "k": 100,
+      "documented": 4679,
+      "possible": 4950,
+      "saturation": 0.9452525252525252
+    },
+    {
+      "subset": "top 200",
+      "k": 200,
+      "documented": 16794,
+      "possible": 19900,
+      "saturation": 0.8439195979899498
+    },
+    {
+      "subset": "top 400",
+      "k": 400,
+      "documented": 52279,
+      "possible": 79800,
+      "saturation": 0.655125313283208
+    },
+    {
+      "subset": "bottom 100",
+      "k": 100,
+      "documented": 1,
+      "possible": 4950,
+      "saturation": 0.00020202020202020202
+    },
+    {
+      "subset": "bottom 400",
+      "k": 400,
+      "documented": 103,
+      "possible": 79800,
+      "saturation": 0.0012907268170426066
+    }
+  ]
+}

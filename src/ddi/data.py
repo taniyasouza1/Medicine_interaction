@@ -243,6 +243,110 @@ def sample_negatives_edge_swap(
     return neg
 
 
+def sample_negatives_stratum_matched(
+    pairs: pd.DataFrame,
+    drugs: pd.DataFrame,
+    ratio: float = 1.0,
+    seed: int = 0,
+    n_bins: int = 12,
+    oversample: int = 40,
+) -> pd.DataFrame:
+    """Negatives matched to positives on the JOINT degree distribution.
+
+    Why a third sampler
+    -------------------
+    Two previous attempts left measurable degree leakage (experiments/exp01):
+
+      degree_matched  endpoints drawn independently proportional to degree.
+                      Matches the MARGINAL degree distribution only. Residual
+                      degree-only AUROC 0.705 on cold_both.
+      edge_swap       configuration-model rewiring. Preserves the degree
+                      sequence exactly, but its rejection step ("skip if the
+                      rewired edge already exists") fires MORE OFTEN for
+                      high-degree drugs, so those pairs are rewired less and
+                      end up under-represented among negatives. It also yielded
+                      only 116,972 of 191,402 requested negatives. Residual
+                      degree-only AUROC 0.661 on cold_both.
+
+    Both failures share a cause: the degree distribution of the negatives was
+    controlled indirectly, by an argument about the sampling process, and the
+    argument leaked.
+
+    This sampler controls it directly. Pairs are binned on
+    (degree of lower-degree drug, degree of higher-degree drug) using quantile
+    edges taken from the POSITIVES. For each bin we draw exactly as many
+    negatives as there are positives. The joint degree histogram of the
+    negatives then matches the positives' by construction, so a degree-only
+    classifier is at chance (~0.5 AUROC) because the feature carries no
+    information -- not because we argued it shouldn't.
+
+    This is a matched case-control design. Bins that cannot be filled are
+    reported as a shortfall rather than silently topped up from elsewhere,
+    since topping up would reintroduce the imbalance.
+    """
+    rng = np.random.default_rng(seed)
+    deg = dict(zip(drugs["drug_id"], drugs["degree"]))
+    ids = drugs["drug_id"].to_numpy()
+    degs = np.array([deg[i] for i in ids], dtype=float)
+
+    def binner(lo, hi, edges_lo, edges_hi):
+        return (np.digitize(lo, edges_lo), np.digitize(hi, edges_hi))
+
+    pos_lo = np.array([min(deg[a], deg[b]) for a, b in zip(pairs.drug1, pairs.drug2)], float)
+    pos_hi = np.array([max(deg[a], deg[b]) for a, b in zip(pairs.drug1, pairs.drug2)], float)
+    q = np.linspace(0, 100, n_bins + 1)[1:-1]
+    edges_lo = np.percentile(pos_lo, q)
+    edges_hi = np.percentile(pos_hi, q)
+
+    want: dict[tuple, int] = {}
+    kl, kh = binner(pos_lo, pos_hi, edges_lo, edges_hi)
+    for cell in zip(kl, kh):
+        want[cell] = want.get(cell, 0) + 1
+    want = {c: int(round(n * ratio)) for c, n in want.items()}
+
+    known = set(zip(pairs.drug1, pairs.drug2))
+    buckets: dict[tuple, list] = {c: [] for c in want}
+    seen: set[tuple] = set()
+    n_need = sum(want.values())
+
+    # Draw candidate unobserved pairs uniformly, then keep only what each bin
+    # still needs. Uniform proposals give the widest coverage of the grid.
+    for _ in range(oversample):
+        if all(len(buckets[c]) >= want[c] for c in want):
+            break
+        block = max(n_need, 200_000)
+        xa = rng.choice(ids, size=block)
+        xb = rng.choice(ids, size=block)
+        da = np.array([deg[x] for x in xa], float)
+        db = np.array([deg[x] for x in xb], float)
+        lo_d, hi_d = np.minimum(da, db), np.maximum(da, db)
+        bl, bh = binner(lo_d, hi_d, edges_lo, edges_hi)
+        for u, v, c1, c2 in zip(xa, xb, bl, bh):
+            if u == v:
+                continue
+            t = (u, v) if u < v else (v, u)
+            if t in known or t in seen:
+                continue
+            cell = (c1, c2)
+            b = buckets.get(cell)
+            if b is None or len(b) >= want[cell]:
+                continue
+            b.append(t)
+            seen.add(t)
+
+    filled = sum(len(v) for v in buckets.values())
+    short = [(c, want[c] - len(buckets[c])) for c in want if len(buckets[c]) < want[c]]
+    print(f"[stratum_matched] {filled}/{n_need} negatives "
+          f"({len(short)} of {len(want)} bins short)")
+
+    rows = [t for v in buckets.values() for t in v]
+    neg = pd.DataFrame(rows, columns=["drug1", "drug2"])
+    neg["n_types"] = 0
+    neg["types"] = ""
+    neg["y"] = 0
+    return neg
+
+
 def build_binary_dataset(
     strategy: str = "degree_matched",
     ratio: float = 1.0,
@@ -252,6 +356,8 @@ def build_binary_dataset(
     pairs, drugs = load_drugbank_positives()
     if strategy == "edge_swap":
         neg = sample_negatives_edge_swap(pairs, ratio=ratio, seed=seed)
+    elif strategy == "stratum_matched":
+        neg = sample_negatives_stratum_matched(pairs, drugs, ratio=ratio, seed=seed)
     else:
         neg = sample_negatives(pairs, drugs, strategy=strategy, ratio=ratio, seed=seed)
     ds = pd.concat([pairs, neg], ignore_index=True)
