@@ -233,8 +233,15 @@ def ask_judge(model: str, condition: str, d1: dict, d2: dict,
         except Exception as e:
             raw = f"<error: {type(e).__name__}: {e}>"
         dt = time.time() - t0
-        cpath.write_text(json.dumps({"model": model, "system": system,
-                                     "prompt": prompt, "raw": raw}))
+        # Never cache a failure. Caching an error response makes it permanent:
+        # a rerun serves the cached failure instead of retrying, which silently
+        # turns a transient outage (rate limit, usage cap, network blip) into a
+        # missing experimental arm that looks like a real negative result.
+        # This actually happened: an Anthropic workspace usage cap produced
+        # 1,800 cached 400s across two models.
+        if not raw.startswith("<error:"):
+            cpath.write_text(json.dumps({"model": model, "system": system,
+                                         "prompt": prompt, "raw": raw}))
         cached = False
 
     label, conf, mech = parse_verdict(raw)

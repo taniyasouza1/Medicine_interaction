@@ -1,0 +1,73 @@
+{
+  "meta": {
+    "name_resolution_rate": 0.9651567944250871,
+    "n_candidates": 2227,
+    "n_eval": 300,
+    "pos_rate": 0.5
+  },
+  "results": [
+    {
+      "n": 300,
+      "accuracy": 0.49666666666666665,
+      "precision": 0.47368421052631576,
+      "recall": 0.06,
+      "f1": 0.10650887573964496,
+      "mcc": -0.013685795289104002,
+      "specificity": 0.9333333333333333,
+      "tp": 9,
+      "fp": 10,
+      "tn": 140,
+      "fn": 141,
+      "model": "gpt-5.2",
+      "prompt_variant": "balanced_prior",
+      "condition": "blinded",
+      "accuracy_ci_low": 0.43666666666666665,
+      "accuracy_ci_high": 0.5533333333333333,
+      "unparseable": 0,
+      "mean_confidence": 0.5607,
+      "positive_rate": 0.06333333333333334
+    },
+    {
+      "n": 300,
+      "accuracy": 0.6666666666666666,
+      "precision": 0.7450980392156863,
+      "recall": 0.5066666666666667,
+      "f1": 0.6031746031746031,
+      "mcc": 0.35183360910062417,
+      "specificity": 0.8266666666666667,
+      "tp": 76,
+      "fp": 26,
+      "tn": 124,
+      "fn": 74,
+      "model": "gpt-5.2",
+      "prompt_variant": "balanced_prior",
+      "condition": "named",
+      "accuracy_ci_low": 0.6166666666666667,
+      "accuracy_ci_high": 0.72,
+      "unparseable": 0,
+      "mean_confidence": 0.6862,
+      "positive_rate": 0.34
+    },
+    {
+      "n": 300,
+      "accuracy": 0.5,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "mcc": 0.0,
+      "specificity": 1.0,
+      "tp": 0,
+      "fp": 0,
+      "tn": 150,
+      "fn": 150,
+      "model": "gpt-5.2",
+      "prompt_variant": "balanced_prior",
+      "condition": "pseudonymised",
+      "accuracy_ci_low": 0.44,
+      "accuracy_ci_high": 0.5566666666666666,
+      "unparseable": 0,
+      "mean_confidence": 0.5315666666666667,
+      "positive_rate": 0.0
+    }
+  ]
+}
