@@ -8,4 +8,4 @@ data/**/*.tab
 data/**/*.pkl
 davis_*.csv
 results/logs/*.jsonl
-results/judge_cache/
+

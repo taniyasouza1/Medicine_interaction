@@ -168,11 +168,83 @@ def _call_anthropic(model: str, system: str, prompt: str) -> str:
     return "".join(b.text for b in r.content if b.type == "text")
 
 
+OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
+
+
+def _call_ollama(model: str, system: str, prompt: str) -> str:
+    """Local open-weight models via ollama's HTTP API.
+
+    Used in place of the CLI because `ollama run` emits terminal control
+    sequences that corrupt captured output. `format: "json"` constrains
+    decoding to valid JSON, which matters for models that otherwise narrate
+    their reasoning instead of answering in the requested schema.
+
+    These models provide genuine architecture and training-corpus diversity.
+    Two models from one commercial provider are, per the correlated-error
+    literature, close to one vote; Qwen and Gemma are independent of each other
+    and of GPT in a way that two Claude variants are not.
+    """
+    import urllib.request
+
+    body = json.dumps({
+        "model": model,
+        "messages": [{"role": "system", "content": system},
+                     {"role": "user", "content": prompt}],
+        "stream": False,
+        "format": "json",
+        # Reasoning models (gemma4) emit a separate `thinking` field that is
+        # billed against the same budget. At num_predict=300 the whole budget
+        # went to thinking and `content` came back EMPTY, which the parser
+        # scored as an unparseable refusal -- a measurement artifact that
+        # looked like model incompetence. Budget generously instead.
+        # Disable the extended reasoning phase on models that have one.
+        #
+        # Measured rationale: with thinking ON, gemma4:26b spent its entire
+        # token budget deliberating and returned EMPTY content -- 78s per call
+        # at a 4096-token budget, still truncated, in the BLINDED conditions
+        # specifically (named answered in 11s). That would have produced a
+        # spurious "blinded judges refuse to answer" result caused by a decode
+        # budget rather than by the model. With thinking OFF the same query
+        # answers in 0.4s with valid JSON.
+        #
+        # This is a documented experimental choice, not a tuning knob: all
+        # judges answer directly, without extended reasoning, so the panel is
+        # compared on like terms. It should be stated in the paper, since
+        # reasoning-enabled judges might behave differently.
+        "think": False,
+        "options": {"temperature": 0.0, "num_predict": 512},
+    }).encode()
+    req = urllib.request.Request(
+        f"{OLLAMA_URL}/api/chat", data=body,
+        headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=900) as r:
+        resp = json.loads(r.read())
+    msg = resp["message"]
+    content = (msg.get("content") or "").strip()
+    if content:
+        return content
+
+    # No content. Distinguish the two causes explicitly -- conflating them
+    # would let a token-budget artifact masquerade as a model refusal, and the
+    # blinded conditions are exactly where deliberation runs longest.
+    n = resp.get("eval_count", 0)
+    if resp.get("done_reason") == "length":
+        return f"<truncated: hit {n}-token budget before emitting content>"
+    return f"<empty: done_reason={resp.get('done_reason')!r}, eval_count={n}>"
+
+
+# Models reachable without a hosted API key. Keep this list explicit so a
+# typo produces an error rather than a silent fallback to another provider.
+LOCAL_MODELS = ("gemma", "qwen", "llama", "mistral", "phi", "deepseek")
+
+
 def _dispatch(model: str, system: str, prompt: str) -> str:
     if model.startswith(("gpt", "o1", "o3", "o4")):
         return _call_openai(model, system, prompt)
     if model.startswith("claude"):
         return _call_anthropic(model, system, prompt)
+    if model.startswith(LOCAL_MODELS):
+        return _call_ollama(model, system, prompt)
     raise ValueError(f"no backend for model {model!r}")
 
 

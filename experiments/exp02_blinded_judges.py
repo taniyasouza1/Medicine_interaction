@@ -56,7 +56,11 @@ REPO = Path(__file__).resolve().parents[1]
 SEED = 0
 
 PILOT_MODELS = ["gpt-5.2"]
-FULL_MODELS = ["gpt-5.2", "claude-sonnet-5-5", "claude-haiku-5-5"]
+# Four independent model families. Two variants from one vendor are close to
+# one vote under the correlated-error literature; Qwen and Gemma are
+# independent of each other and of GPT/Claude in training corpus and lineage.
+FULL_MODELS = ["gpt-5.2", "claude-sonnet-5-5", "claude-haiku-5-5",
+               "qwen3-coder-next:latest", "gemma4:26b"]
 
 
 def load_env():
@@ -128,6 +132,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--pilot", action="store_true")
     ap.add_argument("--n", type=int, default=300)
+    ap.add_argument("--models", default="", help="comma-separated subset to run")
+    ap.add_argument("--out", default="", help="suffix for output files")
     ap.add_argument("--prompts", default="conservative,neutral,balanced_prior",
                     help="comma-separated prompt variants to sweep")
     args = ap.parse_args()
@@ -135,6 +141,8 @@ def main():
     load_env()
     n = 40 if args.pilot else args.n
     models = PILOT_MODELS if args.pilot else FULL_MODELS
+    if args.models:
+        models = [m.strip() for m in args.models.split(',') if m.strip()]
     variants = [v.strip() for v in args.prompts.split(',') if v.strip()]
     for v in variants:
         if v not in PROMPTS:
@@ -168,7 +176,8 @@ def main():
             print(f"[exp02] finished {model} / {variant} / {condition}")
 
     df = pd.DataFrame(records)
-    raw_path = REPO / "results" / ("exp02_pilot.csv" if args.pilot else "exp02_full.csv")
+    sfx = args.out or ("pilot" if args.pilot else "full")
+    raw_path = REPO / "results" / f"exp02_{sfx}.csv"
     raw_path.parent.mkdir(parents=True, exist_ok=True)
     df.drop(columns=["raw"]).to_csv(raw_path, index=False)
 
@@ -191,15 +200,14 @@ def main():
         rows.append(m)
 
     summary = pd.DataFrame(rows)
-    out = REPO / "results" / ("exp02_pilot_summary.json" if args.pilot else "exp02_summary.json")
+    out = REPO / "results" / f"exp02_{sfx}_summary.json"
     out.write_text(json.dumps({"meta": meta, "results": rows}, indent=2))
 
     cols = ["model", "prompt_variant", "condition", "n", "accuracy", "accuracy_ci_low",
             "accuracy_ci_high", "f1", "mcc", "positive_rate", "unparseable"]
     print("\n" + summary[cols].round(3).to_string(index=False))
 
-    tbl = REPO / "paper" / "tables" / (
-        "table2_pilot_blinding.md" if args.pilot else "table2_blinding.md")
+    tbl = REPO / "paper" / "tables" / f"table2_blinding_{sfx}.md"
     tbl.parent.mkdir(parents=True, exist_ok=True)
     tbl.write_text(
         "# Table 2. Judge accuracy by blinding condition\n\n"
