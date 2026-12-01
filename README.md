@@ -6,8 +6,37 @@ of whether an LLM judge panel holds information that justifies overriding a
 trained classifier.
 
 All numbers below are produced by scripts in `experiments/` and verified by
-`experiments/exp07_provenance_audit.py` (13/13 checks pass). Results that
+`experiments/exp07_provenance_audit.py` (24/24 checks pass). Results that
 contradicted our hypotheses are reported as such.
+
+> **Status: interim, and single-seed throughout.** This is a working repository,
+> not a paper. Two of the five judge arms in §5.1 are **void** because of a
+> token-budget defect found on 1 Dec and disclosed in place, and the project's
+> organising hypothesis was **falsified** in §5.3. Both are left visible. The
+> narrative write-up is `paper/working_notes_ddi.pdf`.
+
+### What is in here, in five lines
+
+1. A chemistry-free `degree_only` control reaches **AUROC 0.894** on the fully
+   inductive split under uniform negative sampling — higher than the model that
+   sees the molecules (0.720). The benchmark is substantially measuring how
+   well-studied a drug is.
+2. **No negative sampler fixes this**, and `exp05` shows why: the top-25 drugs
+   are a 100%-complete clique, so in the dense core there are no non-edges to
+   sample. It is a property of the graph, not of the sampler.
+3. The same pathology appears in a **second field**: on the Human CPI benchmark
+   a model never shown the protein scores 0.972 against 0.984 for the full model.
+4. LLM judges lose their advantage when drug identity is withheld — accuracy
+   falls to within 0.003 of chance in **three of five models**, with a
+   pseudonymised control ruling out "missing prompt field" as the cause. One
+   model goes the other way and that is reported, not dropped.
+5. Judge self-confidence is **indistinguishable from random** as a deferral
+   gate (AURC 0.401 vs. a random null of 0.387 [0.332, 0.444]), while the
+   classifier's own confidence is significantly better (0.258). A hybrid system
+   that defers on agent confidence is reading noise.
+
+The through-line: every one of these is a **control**, not a model. None of them
+requires a better model to be believed, and none is improved by one.
 
 ---
 
@@ -186,6 +215,43 @@ A 17-point gap with non-overlapping intervals, and `pseudonymised` tracks
 Note that `named` itself is only 0.667 on a leakage-controlled, semi-inductive
 split — far below figures reported on uncontrolled benchmarks.
 
+#### Panel replication across five models (3,600 calls)
+
+The same 300 pairs, three conditions, five models from four families:
+
+| Model | `named` | `blinded` | `pseudonymised` | unparseable (n/b/p) |
+|---|---|---|---|---|
+| gpt-5.2 | **0.667** | 0.497 | 0.500 | 0 / 0 / 0 |
+| gemma4:26b | **0.610** | 0.500 | 0.503 | 0 / 0 / 0 |
+| qwen3-coder-next | **0.613** | 0.500 | 0.500 | 0 / 0 / 0 |
+| claude-sonnet-5-5 | 0.696 | 0.727 | 0.754 | 1 / 51 / 56 |
+| claude-haiku-5-5 | 0.685 | 0.694 | 0.667 | 116 / 228 / 231 |
+
+**The effect replicates in three of five models**, and in those three the
+blinded accuracy is within 0.003 of chance while `pseudonymised` tracks
+`blinded` — the same signature as gpt-5.2, now across three independent
+families with zero parse loss.
+
+**Both Claude rows are invalid as they stand and must not be read as a
+counter-result yet.** They were produced with the Anthropic backend at
+`max_tokens=400` (fixed in `463d541`, now 1024). Models that narrate before
+emitting JSON hit the cap mid-object, so the response truncated to unclosed
+JSON or returned empty, and `parse_verdict` scored it as a refusal. The loss is
+**condition-dependent** — haiku dropped 228/300 blinded against 116/300 named —
+so the surviving rows are a non-random subset, biased in exactly the direction
+that would *manufacture* a blinding effect. The haiku arm is void; the sonnet
+arm is weak evidence at best. Both are being re-run.
+
+That matters because `claude-sonnet-5-5` currently scores **higher** blinded
+(0.727) than named (0.696). If that survives a clean re-run it is a real
+counter-example and the claim weakens from "judges rely on name recall" to
+"some judges do". It is reported here rather than dropped, and the re-run is
+not conditioned on the outcome.
+
+This failure mode is the same one already found and fixed for the local ollama
+reasoning models (`"think": False` to stop reasoning tokens consuming the
+budget); it was missed on the Anthropic path until a cache audit on 1 Dec.
+
 ### 5.2 Prompt sensitivity is a factor, not a hyperparameter (`exp02`, n = 40)
 
 The decision threshold is governed by prompt framing with evidence held fixed:
@@ -200,21 +266,56 @@ Accuracy stays within noise across all three. Prompt wording moves *what the
 panel asserts*, not *whether it is right*. We therefore report prompt variant as
 an experimental factor and never select the variant that maximises a metric.
 
-### 5.3 The dependence hypothesis (`exp04`, implemented)
+### 5.3 The dependence hypothesis (`exp04`, run) — **falsified**
 
-Ensembling assumes conditionally independent errors. Our evidence suggests both
+Ensembling assumes conditionally independent errors. We hypothesised that both
 arms are driven by a common latent variable `Z` = *how well documented the pair
-is*: the classifier accesses `Z` through degree, the judge through name
-recognition. We test
+is*: the classifier accessing `Z` through degree, the judge through name
+recognition. The prediction was that judge correctness should **stop** predicting
+ML correctness once degree is conditioned on. Logistic models of `ml_correct`
+(n = 300, `named`, `balanced_prior`, `cold_one`, degree-matched negatives):
 
-```
-logit P(ml_correct) ~ judge_correct + log d_min + judge_correct · log d_min
-```
+| Model | AIC | p(`judge_correct`) | p(`log_degree`) |
+|---|---|---|---|
+| `~ judge_correct` | **391.49** | 0.0004 | — |
+| `~ log_degree` | 403.46 | — | 0.354 |
+| `~ judge_correct + log_degree` | 392.59 | 0.0004 | 0.349 |
+| `~ judge_correct * log_degree` | 391.05 | 0.026 | 0.336 |
 
-and ask whether the judge terms retain significance once degree enters. If they
-do not, agreement between the arms indicates a **shared shortcut**, not
-corroboration — and overriding is unjustified. If they do, the hypothesis is
-false, which is equally reportable.
+**The judge term is unchanged by adding degree** (p = 0.0004 both with and
+without). Degree alone is a *worse* predictor of ML correctness (AIC 403.5) than
+judge correctness alone (AIC 391.5), and degree is not significant in any model.
+
+**The hypothesis is false as stated**, and it had been the project's organising
+idea for several days. The judge carries information about where the classifier
+errs that is *not* explained by documentation frequency. §2–§4 stand on their own
+as benchmark-validity results and do not depend on it. What the coupling channel
+actually is — case difficulty, structural similarity to training pairs,
+interaction-type frequency — is open, and is the next experiment.
+
+#### Overriding is a wash, not a win
+
+| System | Accuracy [95% CI] | MCC | AUROC |
+|---|---|---|---|
+| ML (ECFP4 + GBM) | 0.613 [0.557, 0.663] | 0.232 | 0.696 |
+| Judge (gpt-5.2, `named`) | **0.667** [0.617, 0.720] | 0.352 | 0.667 |
+
+Paired accounting of the judge's departures from the ML prediction:
+
+| Quantity | Value |
+|---|---|
+| Overrides | 110 / 300 (36.7%) |
+| Beneficial (ML wrong → judge right) | 63 |
+| Harmful (ML right → judge wrong) | 47 |
+| Net | **+16** |
+| Precision of override | 0.573 |
+| **McNemar p** | **0.153** |
+
+The judge is more accurate overall, but **the gain is not significant**, and only
+57.3% of its overrides help. A system that rewrites 110 predictions to net 16
+correct answers is not obviously worth deploying, and the headline gap
+(0.613 → 0.667) conceals 47 freshly-broken cases. Differencing two accuracies
+would have reported "+5.4 points" and hidden all of it.
 
 ### 5.4 Deferral must be compared at matched coverage
 
@@ -232,23 +333,64 @@ classifier's **own** confidence at equal coverage. We report AURC and risk at
 `judge_agreement`, and a random gate. Self-reported LLM confidence is treated as
 an uncalibrated score and checked with ECE, not trusted.
 
+**Result** (AURC lower is better; ML ECE = 0.069):
+
+| Gate | AURC | risk@50% | risk@70% | risk@90% | vs. random |
+|---|---|---|---|---|---|
+| **`ml_confidence`** | **0.258** | 0.253 | 0.338 | 0.374 | **P(random ≤ gate) = 0.000** |
+| `random` | 0.371 | 0.347 | 0.367 | 0.389 | — |
+| `judge_agreement` | 0.394 | 0.400 | 0.390 | 0.396 | *invalid, see below* |
+| `judge_confidence` | 0.401 | 0.393 | 0.405 | 0.393 | P(random ≤ gate) = 0.73 |
+
+A gate must be tested against **random ordering**, not merely against other
+gates. Against a 5,000-draw random-ordering null (mean AURC 0.387, 95% range
+[0.332, 0.444]): `ml_confidence` is significantly better; `judge_confidence` is
+**indistinguishable from random**, since 0.401 sits inside that interval.
+
+> **Correction.** An earlier draft of this claimed judge confidence was *worse*
+> than random. It is not, and the stronger claim is withdrawn. The defensible
+> statement is that it carries **no usable selective signal**.
+
+So the judge is the *more accurate predictor* but the *worse uncertainty
+estimator* — separable capabilities. A hybrid system that defers on agent
+confidence is reading noise and should read the classifier's own score instead.
+This is the most directly actionable result here, and it is the reverse of what
+selective-prediction intuition suggests.
+
+> **Invalid row — do not cite.** `judge_agreement` is meaningless at
+> `n_judges = 1`: the panel vote is always 0 or 1, so disagreement is identically
+> zero and the gate is a constant. Its AURC reflects an arbitrary tie-ordering,
+> which is why it lands near `random`. The row becomes interpretable only once
+> the multi-model panel is valid — i.e. after the Claude re-run in §5.1.
+
 ---
 
 ## 6. Status
 
-| Experiment | Question | Status |
-|---|---|---|
-| `exp01` | degree leakage across 4 samplers × 3 regimes | complete |
-| `exp05` | graph saturation | complete |
-| `exp06` | single-entity ablation on CPI | complete |
-| `exp02` | identity ablation + prompt sensitivity | complete for gpt-5.2 |
-| `exp04` | conditional independence, override accounting, deferral | implemented, not run |
-| `exp07` | provenance audit | 13/13 pass |
+| Experiment | Question | Status | How far I'd trust it |
+|---|---|---|---|
+| `exp01` | degree leakage, 3 samplers × 3 regimes | complete | Moderate — large effect, but **one seed** |
+| `exp05` | graph saturation | complete | High — a counting argument over the graph, no model, no seed |
+| `exp06` | single-entity ablation on CPI | complete | Moderate–high — replicates the pathology in a second field |
+| `exp02` | identity ablation, 5 models × 3 conditions | complete; **2 of 5 arms void** | Moderate for the 3 clean models; **none** for the Claude arms (§5.1) |
+| `exp04` | conditional independence, override, deferral | complete | Low–moderate — n = 300, one seed, **one judge** |
+| `exp07` | provenance audit | **24/24 pass** | Checks stated numbers against raw files; does not check reasoning |
 
-**Known gap:** both Anthropic judges returned HTTP 400 for all 1,800 calls (a
-workspace usage cap), so the panel is currently **single-model** and says
-nothing yet about cross-provider error correlation — which is central to §5.3.
-Rerun after the cap resets.
+`stratum_matched` appears in §3 at 0.637 but was validated **separately** and is
+not in the committed `exp01` grid, which holds 18 rows over three samplers. It
+should not be read as a fourth column of that grid.
+
+**Known gaps, in the order they'd change a conclusion:**
+
+1. **Two judge arms are void** (§5.1). Until the Claude re-run lands there is
+   still effectively **one usable frontier judge**, so cross-provider error
+   correlation — central to §5.3 — remains untested, `judge_agreement` stays
+   uninterpretable, and the sonnet counter-example is unresolved.
+2. **Everything is seed 0.** No result here has been repeated across seeds.
+   Target is ≥ 5 before any of it is cited.
+3. **BioSNAP is downloaded but not run.** The degree result rests on one graph;
+   it should be shown on a second.
+4. **Literature metadata is unverified** (§8, `paper/notes/07` §B).
 
 ---
 
@@ -258,13 +400,25 @@ Rerun after the cap resets.
 python3.12 -m venv venv && ./venv/bin/pip install -r requirements.txt
 printf 'OPENAI_API_KEY=...\nANTHROPIC_API_KEY=...\n' > .env     # gitignored
 
+# No API key needed for these three
 ./venv/bin/python -I experiments/exp01_negative_sampling.py   # ~15 min
 ./venv/bin/python -I experiments/exp05_saturation.py          # ~1 min
 ./venv/bin/python -I experiments/exp06_human_ligand_only.py   # ~2 min
-./venv/bin/python -I experiments/exp02_blinded_judges.py --pilot
+
+# Judge experiments (billable; every call is cached, so a re-run is free)
+./venv/bin/python -I experiments/exp02_blinded_judges.py --pilot          # n=40 smoke test
+./venv/bin/python -I experiments/exp02_blinded_judges.py \
+    --n 300 --prompts balanced_prior --out _panel                         # 3,600 calls, §5.1
+./venv/bin/python -I experiments/exp04_shared_confound.py \
+    --condition named --prompt balanced_prior                             # §5.3–5.4
+
 ./venv/bin/python -I experiments/exp07_provenance_audit.py    # verify all claims
-./venv/bin/python -I experiments/make_report.py               # build the PDF
+./venv/bin/python -I experiments/make_report.py               # -> paper/working_notes_ddi.pdf
 ```
+
+`exp07` is the one to run first if you are checking this work rather than
+extending it: it re-derives the headline numbers from the raw result files and
+fails loudly on drift. It currently reports **24/24**.
 
 **Controls:** seeds fixed and passed explicitly; `dataset_fingerprint()` hashes
 the exact rows; `pseudonym()` uses hashlib rather than Python's per-process
@@ -293,6 +447,17 @@ counted as failure, never coerced to a negative.
   negatives are demonstrably false negatives.
 - **Single seed** for the reported grid; repeat across ≥5 seeds before
   publication.
+- **The judge panel is effectively single-model.** §5.3–5.4 rest on one judge
+  (gpt-5.2) over n = 300. With the two Claude arms void (§5.1), nothing here
+  constrains cross-provider error correlation, and `judge_agreement` is a
+  constant rather than a measurement.
+- **"Indistinguishable from random" is not "equivalent to random."** The
+  judge-confidence gate is under-powered at n = 300; a larger sample could
+  separate it in either direction. The stronger claim is not made.
+- **A measurement defect was found in this work and is disclosed, not patched
+  over** (§5.1). Affected arms are marked void and re-run rather than corrected
+  after the fact, because the parse loss was condition-dependent and the
+  surviving rows are not a random subset.
 - **One model family** (gradient boosting on ECFP4). A GNN may extract more
   chemistry, but cannot lower the `degree_only` or `ligand_only` controls, which
   carry the argument.
@@ -311,7 +476,17 @@ src/ddi/        data.py (4 samplers, 3 split regimes) · features.py (pair
                 prompt variants, cache) · names.py · evaluate.py (CIs, paired
                 override accounting with McNemar, risk–coverage, ECE)
 experiments/    one runnable script per experiment, plus the provenance audit
-results/        raw JSON/CSV, verbatim LLM response cache, JSONL call log
+results/        raw JSON/CSV, 3,828 verbatim LLM responses, JSONL call log
 paper/notes/    written findings, including contradicted predictions
 paper/tables/   Markdown tables ready for a manuscript
+paper/working_notes_ddi.pdf   5-page interim write-up of everything above
 ```
+
+**Start here:** `paper/working_notes_ddi.pdf` for the narrative,
+`paper/notes/08_finding_override_and_deferral.md` for the falsified hypothesis,
+`experiments/exp07_provenance_audit.py` to check the numbers yourself.
+
+The response cache is committed deliberately. It is what makes the §5.1 defect
+auditable: the empty and mid-JSON-truncated bodies are in `results/judge_cache/`
+and the condition-dependent parse loss can be re-counted from them rather than
+taken on trust.

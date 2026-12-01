@@ -104,6 +104,66 @@ def main():
             # A fabricated log would not show plausible network latency.
             check("live calls have non-zero latency", min(lat) > 0.1, True, 0)
 
+    # --- exp04: override accounting and deferral, recomputed from cases ----
+    # Recomputed from the per-case file rather than read from exp04.json, so a
+    # hand-edited summary would disagree with the rows it claims to summarise.
+    f = "results/exp04_cases.csv"
+    if os.path.exists(f):
+        import numpy as np
+
+        d = pd.read_csv(f)
+        ov = d.ml_pred != d.judge_pred
+        benef = int((ov & (d.ml_correct == 0) & (d.judge_correct == 1)).sum())
+        harm = int((ov & (d.ml_correct == 1) & (d.judge_correct == 0)).sum())
+        check("exp04 overrides", int(ov.sum()), 110, 0)
+        check("exp04 beneficial overrides", benef, 63, 0)
+        check("exp04 harmful overrides", harm, 47, 0)
+        check("exp04 net benefit", benef - harm, 16, 0)
+
+        from statsmodels.stats.contingency_tables import mcnemar
+
+        # Not significant: the headline 0.613 -> 0.667 gap must not be read as a win.
+        check("exp04 McNemar p (override not significant)",
+              float(mcnemar([[0, harm], [benef, 0]], exact=True).pvalue), 0.1527, 1e-3)
+
+        err = (d.ml_correct == 0).to_numpy().astype(float)
+
+        def aurc(order):
+            e = err[order]
+            return float((np.cumsum(e) / np.arange(1, len(e) + 1)).mean())
+
+        # Confidence = distance from the decision boundary.
+        s = np.abs(d.ml_prob.to_numpy() - 0.5)
+        check("exp04 ml_confidence AURC", aurc(np.argsort(-s)), 0.2583, 2e-3)
+
+        # The judge-confidence gate must land inside the random-ordering null,
+        # i.e. carry no usable selective signal. Asserting the *negative* result
+        # so that a future change cannot quietly upgrade it to a positive one.
+        rng = np.random.default_rng(0)
+        null = np.array([aurc(rng.permutation(len(err))) for _ in range(2000)])
+        jc = np.nan_to_num(d.judge_conf.to_numpy().astype(float), nan=-np.inf)
+        a_judge = aurc(np.argsort(-jc))
+        check("exp04 judge_confidence inside random null",
+              bool(np.percentile(null, 2.5) <= a_judge <= np.percentile(null, 97.5)),
+              True, 0)
+
+    # --- exp02 panel: the token-budget defect, asserted not described -------
+    # These counts are the evidence that the Claude arms are selection-biased.
+    # They are checked here so the README/PDF claim cannot drift from the data.
+    f = "results/exp02_panel.csv"
+    if os.path.exists(f):
+        p = pd.read_csv(f)
+        u = p[p.label.isna()].groupby(["model", "condition"]).size()
+        check("panel haiku unparseable (blinded)", int(u.get(("claude-haiku-5-5", "blinded"), 0)), 228, 0)
+        check("panel haiku unparseable (named)", int(u.get(("claude-haiku-5-5", "named"), 0)), 116, 0)
+        # Condition-dependent loss is what makes the surviving rows non-random.
+        check("panel haiku parse loss is condition-dependent",
+              bool(u.get(("claude-haiku-5-5", "blinded"), 0) > 1.5 * u.get(("claude-haiku-5-5", "named"), 1)),
+              True, 0)
+        clean = {"gpt-5.2", "gemma4:26b", "qwen3-coder-next:latest"}
+        lost = int(p[p.label.isna() & p.model.isin(clean)].shape[0])
+        check("panel non-Anthropic arms lost zero calls", lost, 0, 0)
+
     # --- report -----------------------------------------------------------
     print("\n" + "=" * 74)
     bad = 0
@@ -120,10 +180,12 @@ def main():
         print(f"{'PASS' if ok else 'FAIL':4}  {name:48s} got={gs:<12} expected={ws}")
     print("=" * 74)
     print(f"{len(CHECKS) - bad}/{len(CHECKS)} checks passed")
-    if bad:
-        print("\nNOT VERIFIED (relayed from web research, never computed here):")
-        print("  citation metadata, DDInter counts, OpenDDI/OpenDrug claims,")
-        print("  LIT-PCBA and DDIExtraction details, TDC DTI_DG pandas bug.")
+    # Printed on every run, not only on failure. This caveat matters most when
+    # everything passes, which is exactly when it used to be suppressed.
+    print("\nNOT VERIFIED BY THIS SCRIPT (relayed from web research, never computed here):")
+    print("  citation metadata, DDInter counts, OpenDDI/OpenDrug claims,")
+    print("  LIT-PCBA and DDIExtraction details, TDC DTI_DG pandas bug.")
+    print("  See paper/notes/07_provenance_audit.md SS B. Check before citing.")
     sys.exit(1 if bad else 0)
 
 
