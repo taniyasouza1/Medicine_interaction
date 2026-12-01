@@ -80,10 +80,26 @@ Risk–coverage over the ML predictions, ordering by each candidate gate
 | `judge_agreement` | 0.3935 | 0.400 | 0.390 | 0.396 |
 | `judge_confidence` | 0.4009 | 0.393 | 0.405 | 0.393 |
 
-**The classifier's own confidence dominates everything.** At 50% coverage it
-halves the error rate (0.253 vs 0.393 for judge confidence). The judge's
-self-reported confidence is **worse than random ordering** — it is
-anti-informative about where the prediction is unreliable.
+### Significance against a random gate (5,000 bootstrap draws)
+
+A gate must be compared against *random ordering*, not merely against the other
+gates. Random gate AURC: mean 0.3857, 95% range [0.3328, 0.4408].
+
+| Gate | AURC | P(random ≤ gate) | Verdict |
+|---|---|---|---|
+| `ml_confidence` | 0.2583 | 0.0000 | **significantly better than random** |
+| `judge_confidence` | 0.4009 | 0.7146 | **indistinguishable from random** |
+
+**Correction.** An earlier draft of this note claimed judge confidence was
+*worse* than random. That is not supported: 0.4009 lies inside the random gate's
+95% interval. The defensible claim is that judge confidence carries **no usable
+selective signal**, while the classifier's own confidence is significantly
+better than both. (Lower AURC is better; a small P(random ≤ gate) means random
+rarely matches the gate, i.e. the gate is better.)
+
+**The classifier's own confidence dominates.** At 50% coverage it cuts the error
+rate from 0.393 to 0.253. The judge's self-reported confidence is
+non-informative about where the prediction is unreliable.
 
 So although the judge is the *more accurate predictor*, it is the *worse
 uncertainty estimator*. Those are separable capabilities, and a hybrid system
@@ -107,9 +123,11 @@ reads the classifier's own score. ML expected calibration error is 0.0694.
    fingerprint classifier on accuracy, but not significantly, and its overrides
    are right only 57% of the time.* Overriding is not clearly justified.
 3. **The strongest practical claim is the deferral result** — agent-derived
-   gates underperform the base model's own confidence, and underperform random.
-   That is directly actionable for anyone building a hybrid system, and it is
-   the reverse of what selective-prediction intuition suggests.
+   gates carry no usable selective signal (indistinguishable from random),
+   while the base model's own confidence is significantly better than random.
+   A hybrid system that defers on agent confidence is reading noise; it should
+   read the classifier's score instead. Directly actionable, and the reverse of
+   what selective-prediction intuition suggests.
 4. **A new open question:** if not degree, what channel couples judge
    correctness to ML correctness? Candidates are intrinsic case difficulty,
    molecular-structure similarity to training pairs, and interaction-type
@@ -117,6 +135,9 @@ reads the classifier's own score. ML expected calibration error is 0.0694.
 
 ## 5. Limitations
 
+- **Statistical power.** n = 300. The judge-confidence gate is *indistinguishable*
+  from random, which is not the same as being equivalent to it; a larger n could
+  separate them in either direction. Do not state the stronger claim.
 - **Single judge.** n_judges = 1 (gpt-5.2). The panel run (4 further models
   across 3 more families) is in progress; `judge_agreement`, correlated-error
   analysis and true consensus all require it.
