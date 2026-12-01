@@ -159,13 +159,34 @@ def _call_openai(model: str, system: str, prompt: str) -> str:
 
 
 def _call_anthropic(model: str, system: str, prompt: str) -> str:
+    """Anthropic backend.
+
+    max_tokens was 400 for the first panel run and that was too small. Models
+    that narrate before emitting JSON hit the cap mid-object, so the response
+    either truncated to unclosed JSON (sonnet) or came back EMPTY (haiku), and
+    `parse_verdict` scored both as refusals.
+
+    The damage is not uniform noise: truncation rates differed BY CONDITION
+    (haiku lost 228/300 blinded vs 116/300 named), so the surviving rows are a
+    non-random subset and the per-condition accuracies computed from them are
+    selection-biased. This is the same failure already documented for ollama
+    reasoning models further down; it was fixed there and missed here.
+
+    Any Anthropic arm produced under the old budget must be re-run, not patched.
+    """
     import anthropic
     client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
     r = client.messages.create(
-        model=model, max_tokens=400, system=system,
+        model=model, max_tokens=1024, system=system,
         messages=[{"role": "user", "content": prompt}],
     )
-    return "".join(b.text for b in r.content if b.type == "text")
+    out = "".join(b.text for b in r.content if b.type == "text")
+    if not out.strip():
+        return (f"<empty: stop_reason={r.stop_reason!r}, "
+                f"output_tokens={r.usage.output_tokens}>")
+    if r.stop_reason == "max_tokens":
+        return f"<truncated: hit max_tokens budget>\n{out}"
+    return out
 
 
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
