@@ -92,14 +92,17 @@ Measured by `area_under_risk_coverage` in `src/ddi/evaluate.py`.
 
 ## Experiment matrix
 
+*Status column updated 2026-12-01.*
+
 | Exp | Script | Factors | Status |
 |---|---|---|---|
-| E1 | `exp01_negative_sampling.py` | 3 samplers x 3 splits x 2 feature sets | run; edge_swap arm pending |
-| E2 | `exp02_blinded_judges.py` | 3 conditions x N models | pilot run, needs neutral prompt |
-| E3 | `exp02_blinded_judges.py --prompts` | 3 prompts x 3 conditions | running |
-| E4 | (to write) | paired ML vs judge, conditioned on degree | pending |
-| E5 | (to write) | gate vs model confidence at matched coverage | pending |
-| E6 | (to write) | replication on BioSNAP ChCh-Miner | pending data |
+| E1 | `exp01_negative_sampling.py` | 3 samplers x 3 splits x 2 feature sets | **complete** — 18 rows, all arms incl. edge_swap. `stratum_matched` validated separately (0.637), **not** in the committed grid |
+| E2 | `exp02_blinded_judges.py` | 3 conditions x 5 models | **complete, 2 arms void** — both Anthropic arms invalid on a condition-dependent parse failure; re-run required |
+| E3 | `exp02_blinded_judges.py --prompts` | 3 prompts x 3 conditions | **complete** (n = 40 pilot) — prompt moves the positive rate, not accuracy |
+| E4 | `exp04_shared_confound.py` | paired ML vs judge, conditioned on degree | **complete — hypothesis FALSIFIED.** Judge term unchanged by degree (p = 0.0004 either way) |
+| E5 | `exp04_shared_confound.py` | gate vs model confidence at matched coverage | **complete** — `ml_confidence` AURC 0.258 beats random; `judge_confidence` 0.401 is inside the null |
+| E6 | — | replication on BioSNAP ChCh-Miner | **not run.** Data downloaded; the degree result still rests on a single graph |
+| E7 | `exp07_provenance_audit.py` | re-derive headline numbers from raw files | **complete** — 24/24 |
 
 ---
 

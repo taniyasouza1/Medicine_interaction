@@ -25,12 +25,47 @@ does not read the result files, and matched the reported value exactly.
 
 ### Judge calls are real API calls
 
-- 713 cached response files on disk, each holding the model's verbatim output.
-- 717 logged calls: 714 live, 3 cache hits.
-- Live latencies min 0.99 s, median 1.27 s, max 8.83 s — consistent with network
-  round trips, not synthesis.
+*Counts refreshed 2026-12-01, after the 5-model panel run.*
+
+- **3,828** cached response files on disk, each holding the model's verbatim
+  output. All are committed, so every claim below can be recounted rather than
+  trusted.
+- **6,801** logged calls: 6,792 live, 9 cache hits.
+- Live latencies min 0.21 s, median 1.19 s, **max 1,071 s** — consistent with
+  network round trips, not synthesis. The 1,071 s tail is a local `ollama`
+  reasoning model on CPU, not an API call; it is reported rather than trimmed.
 - Zero responses contain an API error string.
 - Unparseable responses are recorded as failures, never coerced to a label.
+
+### Defect found in this data, 2026-12-01
+
+The audit above establishes the calls are real. It does **not** establish they
+were well-formed. A later cache inspection found the Anthropic backend had been
+running at `max_tokens=400`, which truncated narrating models mid-JSON:
+
+| Arm | unparseable / 300 |
+|---|---|
+| `claude-haiku-5-5` blinded | **228** |
+| `claude-haiku-5-5` named | 116 |
+| `claude-sonnet-5-5` blinded | 51 |
+| `claude-sonnet-5-5` named | 1 |
+| gpt-5.2 / gemma4 / qwen3, all conditions | 0 |
+
+Because the loss is **condition-dependent**, the surviving rows are not a random
+subset of the arm, and per-condition accuracies computed from them are
+selection-biased — in the direction that would manufacture a blinding effect.
+The haiku arm is **void**; the sonnet arm is weak evidence at best. The budget
+is fixed (`463d541`, now 1024) and both arms require a re-run, not a patch.
+
+These counts are now asserted by `exp07_provenance_audit.py`, which grew from 13
+checks to **24** on 2026-12-01. The new checks recompute the `exp04` override
+accounting and AURC from `results/exp04_cases.csv` rather than reading the
+summary JSON, and one of them asserts a *negative* result — that judge
+confidence stays inside the random-ordering null — so a later change cannot
+quietly promote it into a finding.
+
+**Lesson recorded:** "the calls are real" and "the calls are usable" are
+different audits. This note previously only performed the first.
 
 ### Verified after the fact
 
