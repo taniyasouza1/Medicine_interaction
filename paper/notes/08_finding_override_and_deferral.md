@@ -1,0 +1,127 @@
+# Finding 4 — The shared-confound hypothesis is FALSIFIED; judge confidence is worse than random for deferral
+
+Run: `experiments/exp04_shared_confound.py --condition named --prompt balanced_prior`
+n = 300 paired cases, gpt-5.2, cold_one split, degree-matched negatives.
+Raw: `results/exp04.json`, `results/exp04_cases.csv`.
+
+---
+
+## 1. The central hypothesis did not survive
+
+Notes 02 and 05 proposed that the classifier and the judge are **two instruments
+reading the same dial** — both keyed to how well documented a drug is, the
+classifier via degree, the judge via name recognition — and that this explains
+why consensus fails. The prediction was: *judge correctness should stop
+predicting ML correctness once degree is conditioned on.*
+
+Logistic models of `ml_correct`:
+
+| Model | AIC | p(judge_correct) |
+|---|---|---|
+| `~ judge_correct` | 391.49 | **0.0004** |
+| `~ log_degree` | 403.46 | — |
+| `~ judge_correct + log_degree` | 392.59 | **0.0004** |
+| `~ judge_correct * log_degree` | 391.05 | 0.0259 |
+
+**The judge term is unchanged by adding degree (p = 0.0004 in both).** Degree
+alone is a *worse* predictor of ML correctness (AIC 403.5) than judge
+correctness alone (AIC 391.5), and adding degree to the judge model does not
+improve fit.
+
+**Conclusion: the hypothesis is false as stated.** The judge carries information
+about where the classifier errs that is *not* explained by documentation
+frequency. Findings 2 and 3 remain intact — degree genuinely dominates the
+benchmark — but the bridge we drew from there to the consensus failure does not
+hold. The two arms are dependent, but degree is not the channel.
+
+This has to be reported as a falsified prediction, not quietly dropped. It was
+the project's organising idea for several days.
+
+---
+
+## 2. Overriding is close to a wash, and not significant
+
+| System | Accuracy [95% CI] | MCC | Positive rate |
+|---|---|---|---|
+| ML (ECFP4 + GBM) | 0.613 [0.557, 0.663] | 0.232 | 0.393 |
+| Judge (gpt-5.2, named) | **0.667** [0.617, 0.720] | 0.352 | 0.340 |
+
+Paired accounting of the judge's departures from the ML prediction:
+
+| Quantity | Value |
+|---|---|
+| Overrides | 110 / 300 (36.7%) |
+| Beneficial (ML wrong → judge right) | 63 |
+| Harmful (ML right → judge wrong) | 47 |
+| Net | **+16** |
+| **McNemar p** | **0.1527** |
+| Precision of override | 0.573 |
+
+The judge is more accurate overall, but **the improvement is not statistically
+significant** (p = 0.15), and only 57.3% of its overrides help — barely better
+than a coin flip on the cases it chooses to change. A system that changes 110
+predictions to gain a net 16 correct answers is not obviously worth deploying,
+and the headline accuracy gap (0.613 → 0.667) conceals 47 freshly-broken cases.
+
+This is why paired accounting matters: the difference of two accuracies would
+have reported "+5.4 points" and hidden all of it.
+
+---
+
+## 3. The practical result: agent confidence is a worse deferral signal than random
+
+Risk–coverage over the ML predictions, ordering by each candidate gate
+(AURC lower is better):
+
+| Gate | AURC | risk@50% | risk@70% | risk@90% |
+|---|---|---|---|---|
+| **`ml_confidence`** | **0.2583** | 0.253 | 0.338 | 0.374 |
+| `random` | 0.3708 | 0.347 | 0.367 | 0.389 |
+| `judge_agreement` | 0.3935 | 0.400 | 0.390 | 0.396 |
+| `judge_confidence` | 0.4009 | 0.393 | 0.405 | 0.393 |
+
+**The classifier's own confidence dominates everything.** At 50% coverage it
+halves the error rate (0.253 vs 0.393 for judge confidence). The judge's
+self-reported confidence is **worse than random ordering** — it is
+anti-informative about where the prediction is unreliable.
+
+So although the judge is the *more accurate predictor*, it is the *worse
+uncertainty estimator*. Those are separable capabilities, and a hybrid system
+that defers based on agent confidence will perform worse than one that simply
+reads the classifier's own score. ML expected calibration error is 0.0694.
+
+> **Invalid row — do not cite.** `judge_agreement` is meaningless here. With a
+> single judge the panel vote is always 0 or 1, so disagreement is identically
+> zero and the gate is a constant; its AURC (0.3935) merely reflects an
+> arbitrary tie-ordering, which is why it lands near `random`. This row becomes
+> interpretable only with the multi-model panel.
+
+---
+
+## 4. What this changes
+
+1. **Drop the "same dial" framing** from the abstract and introduction. It is
+   falsified. Findings 2 and 3 stand on their own as benchmark-validity results
+   and do not need it.
+2. **The honest answer to the title question** is now: *an LLM judge beats a
+   fingerprint classifier on accuracy, but not significantly, and its overrides
+   are right only 57% of the time.* Overriding is not clearly justified.
+3. **The strongest practical claim is the deferral result** — agent-derived
+   gates underperform the base model's own confidence, and underperform random.
+   That is directly actionable for anyone building a hybrid system, and it is
+   the reverse of what selective-prediction intuition suggests.
+4. **A new open question:** if not degree, what channel couples judge
+   correctness to ML correctness? Candidates are intrinsic case difficulty,
+   molecular-structure similarity to training pairs, and interaction-type
+   frequency. This should be the next experiment.
+
+## 5. Limitations
+
+- **Single judge.** n_judges = 1 (gpt-5.2). The panel run (4 further models
+  across 3 more families) is in progress; `judge_agreement`, correlated-error
+  analysis and true consensus all require it.
+- **Single seed, single split.** n = 300 from one `cold_one` split, seed 0.
+- **One ML family.** ECFP4 + gradient boosting at accuracy 0.613; a stronger
+  base model could change both the override and the deferral comparison.
+- The ML model here is deliberately the *degree-matched* benchmark's model, so
+  its 0.613 is already a leakage-reduced figure, not an inflated one.
