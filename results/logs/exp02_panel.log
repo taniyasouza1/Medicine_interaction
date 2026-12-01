@@ -1,0 +1,116 @@
+[exp02] resolving names for 1148 drugs (cached after first run)
+[names] 100/1148 resolved so far
+[names] 200/1148 resolved so far
+[names] 300/1148 resolved so far
+[names] 400/1148 resolved so far
+[names] 500/1148 resolved so far
+[names] 600/1148 resolved so far
+[names] 700/1148 resolved so far
+[names] 800/1148 resolved so far
+[names] 900/1148 resolved so far
+[names] 1000/1148 resolved so far
+[names] 1100/1148 resolved so far
+[names] resolved 1108/1148 (96.5%)
+[exp02] eval set: {'name_resolution_rate': 0.9651567944250871, 'n_candidates': 2227, 'n_eval': 300, 'pos_rate': 0.5}
+  50/3600 calls
+  100/3600 calls
+  150/3600 calls
+  200/3600 calls
+  250/3600 calls
+  300/3600 calls
+[exp02] finished claude-sonnet-5-5 / balanced_prior / named
+  350/3600 calls
+  400/3600 calls
+  450/3600 calls
+  500/3600 calls
+  550/3600 calls
+  600/3600 calls
+[exp02] finished claude-sonnet-5-5 / balanced_prior / blinded
+  650/3600 calls
+  700/3600 calls
+  750/3600 calls
+  800/3600 calls
+  850/3600 calls
+  900/3600 calls
+[exp02] finished claude-sonnet-5-5 / balanced_prior / pseudonymised
+  950/3600 calls
+  1000/3600 calls
+  1050/3600 calls
+  1100/3600 calls
+  1150/3600 calls
+  1200/3600 calls
+[exp02] finished claude-haiku-5-5 / balanced_prior / named
+  1250/3600 calls
+  1300/3600 calls
+  1350/3600 calls
+  1400/3600 calls
+  1450/3600 calls
+  1500/3600 calls
+[exp02] finished claude-haiku-5-5 / balanced_prior / blinded
+  1550/3600 calls
+  1600/3600 calls
+  1650/3600 calls
+  1700/3600 calls
+  1750/3600 calls
+  1800/3600 calls
+[exp02] finished claude-haiku-5-5 / balanced_prior / pseudonymised
+  1850/3600 calls
+  1900/3600 calls
+  1950/3600 calls
+  2000/3600 calls
+  2050/3600 calls
+  2100/3600 calls
+[exp02] finished qwen3-coder-next:latest / balanced_prior / named
+  2150/3600 calls
+  2200/3600 calls
+  2250/3600 calls
+  2300/3600 calls
+  2350/3600 calls
+  2400/3600 calls
+[exp02] finished qwen3-coder-next:latest / balanced_prior / blinded
+  2450/3600 calls
+  2500/3600 calls
+  2550/3600 calls
+  2600/3600 calls
+  2650/3600 calls
+  2700/3600 calls
+[exp02] finished qwen3-coder-next:latest / balanced_prior / pseudonymised
+  2750/3600 calls
+  2800/3600 calls
+  2850/3600 calls
+  2900/3600 calls
+  2950/3600 calls
+  3000/3600 calls
+[exp02] finished gemma4:26b / balanced_prior / named
+  3050/3600 calls
+  3100/3600 calls
+  3150/3600 calls
+  3200/3600 calls
+  3250/3600 calls
+  3300/3600 calls
+[exp02] finished gemma4:26b / balanced_prior / blinded
+  3350/3600 calls
+  3400/3600 calls
+  3450/3600 calls
+  3500/3600 calls
+  3550/3600 calls
+  3600/3600 calls
+[exp02] finished gemma4:26b / balanced_prior / pseudonymised
+
+                  model prompt_variant     condition   n  accuracy  accuracy_ci_low  accuracy_ci_high    f1   mcc  positive_rate  unparseable
+       claude-haiku-5-5 balanced_prior       blinded  72     0.694            0.583             0.806 0.267 0.323          0.056          228
+       claude-haiku-5-5 balanced_prior         named 184     0.685            0.620             0.750 0.370 0.298          0.120          116
+       claude-haiku-5-5 balanced_prior pseudonymised  69     0.667            0.551             0.768 0.000 0.000          0.000          231
+      claude-sonnet-5-5 balanced_prior       blinded 249     0.727            0.671             0.779 0.724 0.455          0.482           51
+      claude-sonnet-5-5 balanced_prior         named 299     0.696            0.642             0.746 0.709 0.393          0.545            1
+      claude-sonnet-5-5 balanced_prior pseudonymised 244     0.754            0.701             0.807 0.741 0.508          0.463           56
+             gemma4:26b balanced_prior       blinded 300     0.500            0.440             0.557 0.085 0.000          0.047            0
+             gemma4:26b balanced_prior         named 300     0.610            0.553             0.667 0.494 0.248          0.270            0
+             gemma4:26b balanced_prior pseudonymised 300     0.503            0.443             0.557 0.026 0.034          0.010            0
+qwen3-coder-next:latest balanced_prior       blinded 300     0.500            0.440             0.557 0.000 0.000          0.000            0
+qwen3-coder-next:latest balanced_prior         named 300     0.613            0.557             0.667 0.554 0.235          0.367            0
+qwen3-coder-next:latest balanced_prior pseudonymised 300     0.500            0.440             0.557 0.000 0.000          0.000            0
+
+Wrote /Users/2536365/dev/ns-ddi-dti/results/exp02_panel.csv
+Wrote /Users/2536365/dev/ns-ddi-dti/results/exp02_panel_summary.json
+Wrote /Users/2536365/dev/ns-ddi-dti/paper/tables/table2_blinding_panel.md
