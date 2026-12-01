@@ -104,9 +104,9 @@ def main():
             # A fabricated log would not show plausible network latency.
             check("live calls have non-zero latency", min(lat) > 0.1, True, 0)
 
-    # --- exp04: override accounting and deferral, recomputed from cases ----
-    # Recomputed from the per-case file rather than read from exp04.json, so a
-    # hand-edited summary would disagree with the rows it claims to summarise.
+    # --- exp04: override accounting and deferral --------------------------
+    # Recomputed from the per-case file, not read from exp04.json, so an edited
+    # summary disagrees with the rows it summarises.
     f = "results/exp04_cases.csv"
     if os.path.exists(f):
         import numpy as np
@@ -122,7 +122,7 @@ def main():
 
         from statsmodels.stats.contingency_tables import mcnemar
 
-        # Not significant: the headline 0.613 -> 0.667 gap must not be read as a win.
+        # p > 0.05: the 0.613 -> 0.667 accuracy gap is not significant.
         check("exp04 McNemar p (override not significant)",
               float(mcnemar([[0, harm], [benef, 0]], exact=True).pvalue), 0.1527, 1e-3)
 
@@ -136,9 +136,8 @@ def main():
         s = np.abs(d.ml_prob.to_numpy() - 0.5)
         check("exp04 ml_confidence AURC", aurc(np.argsort(-s)), 0.2583, 2e-3)
 
-        # The judge-confidence gate must land inside the random-ordering null,
-        # i.e. carry no usable selective signal. Asserting the *negative* result
-        # so that a future change cannot quietly upgrade it to a positive one.
+        # Asserts the negative result: the judge-confidence gate falls inside
+        # the random-ordering null, i.e. carries no usable selective signal.
         rng = np.random.default_rng(0)
         null = np.array([aurc(rng.permutation(len(err))) for _ in range(2000)])
         jc = np.nan_to_num(d.judge_conf.to_numpy().astype(float), nan=-np.inf)
@@ -147,9 +146,8 @@ def main():
               bool(np.percentile(null, 2.5) <= a_judge <= np.percentile(null, 97.5)),
               True, 0)
 
-    # --- exp02 panel: the token-budget defect, asserted not described -------
-    # These counts are the evidence that the Claude arms are selection-biased.
-    # They are checked here so the README/PDF claim cannot drift from the data.
+    # --- exp02 panel: per-arm parse failures -------------------------------
+    # The counts behind the selection-bias claim for the two Anthropic arms.
     f = "results/exp02_panel.csv"
     if os.path.exists(f):
         p = pd.read_csv(f)
@@ -180,8 +178,8 @@ def main():
         print(f"{'PASS' if ok else 'FAIL':4}  {name:48s} got={gs:<12} expected={ws}")
     print("=" * 74)
     print(f"{len(CHECKS) - bad}/{len(CHECKS)} checks passed")
-    # Printed on every run, not only on failure. This caveat matters most when
-    # everything passes, which is exactly when it used to be suppressed.
+    # Printed on every run. Previously printed only on failure, i.e. suppressed
+    # whenever a clean run made the file most likely to be trusted.
     print("\nNOT VERIFIED BY THIS SCRIPT (relayed from web research, never computed here):")
     print("  citation metadata, DDInter counts, OpenDDI/OpenDrug claims,")
     print("  LIT-PCBA and DDIExtraction details, TDC DTI_DG pandas bug.")

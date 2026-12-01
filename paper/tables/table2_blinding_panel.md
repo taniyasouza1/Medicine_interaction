@@ -1,14 +1,13 @@
 # Table 2. Judge accuracy by blinding condition
 
-**Both Claude rows are invalid as they stand — do not read this table without
-this note.** They were produced with the Anthropic backend at `max_tokens=400`
-(fixed in 463d541, now 1024). Models that narrate before emitting JSON hit the
-cap mid-object, so the response truncated to unclosed JSON or came back empty
-and `parse_verdict` scored it as a refusal. The loss is condition-dependent —
-haiku dropped 228/300 blinded against 116/300 named — so the surviving rows are
-a non-random subset and these per-condition accuracies are selection-biased in
-exactly the direction that would manufacture a blinding effect. The haiku arm is
-void; the sonnet arm is weak evidence at best. Both need re-running before use.
+**Both Claude rows are invalid.** They were produced with the Anthropic backend
+at `max_tokens=400` (fixed in 463d541, now 1024). Models that narrate before
+emitting JSON hit the cap mid-object, so responses truncated to unclosed JSON or
+returned empty and `parse_verdict` scored them as refusals. The loss is
+condition-dependent (haiku: 228/300 blinded, 116/300 named), so the surviving
+rows are a non-random subset and these per-condition accuracies are
+selection-biased towards a larger named–blinded gap. The haiku arm is unusable
+and the sonnet arm is weak; both need re-running.
 
 The gpt-5.2 rows are not in this table; they are in `table2_blinding.md` from the
 earlier run (named 0.667, blinded 0.497, pseudonymised 0.500, 0 unparseable).

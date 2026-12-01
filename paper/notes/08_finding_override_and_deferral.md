@@ -1,10 +1,9 @@
 # Finding 4 — The shared-confound hypothesis is FALSIFIED; judge confidence carries no usable deferral signal
 
-> **Heading corrected.** This note was originally titled "...judge confidence is
-> *worse* than random for deferral". That claim is withdrawn — see the Correction
-> in §3. 0.4009 sits inside the random gate's 95% interval, so the defensible
-> statement is *no usable signal*, not *worse than random*. The old title
-> survived the body correction by two commits; it should not have.
+> **Heading corrected 2026-12-01.** Previously titled "...judge confidence is
+> *worse* than random for deferral". That claim is withdrawn (see §3): 0.4009
+> falls inside the random gate's 95% interval, so the supported statement is
+> that it carries no usable signal.
 
 Run: `experiments/exp04_shared_confound.py --condition named --prompt balanced_prior`
 n = 300 paired cases, gpt-5.2, cold_one split, degree-matched negatives.
@@ -148,21 +147,18 @@ reads the classifier's own score. ML expected calibration error is 0.0694.
   `judge_agreement`, correlated-error analysis and true consensus all require a
   real panel, and this is not one.
 
-  **Panel status (updated 2026-12-01).** The 4-model panel run has since
-  completed — 3,600 calls, `results/exp02_panel.csv`. It does *not* yet rescue
-  this note. Of the four added models, `gemma4:26b` and `qwen3-coder-next`
-  replicate the identity effect cleanly (named 0.610 / 0.613, blinded 0.500 /
-  0.500, zero parse loss), but **both Anthropic arms are invalid**: they ran at
-  `max_tokens=400`, and the resulting parse failures are condition-dependent
-  (haiku lost 228/300 blinded against 116/300 named), so the surviving rows are
-  a non-random subset. The budget is fixed (`463d541`, now 1024) and the arms
-  must be re-run before any multi-judge quantity in this note becomes
-  computable. Until then `n_judges` is still effectively 1.
+  **Panel status (2026-12-01).** The 4-model panel run has since completed
+  (3,600 calls, `results/exp02_panel.csv`), but does not change this note.
+  `gemma4:26b` and `qwen3-coder-next` replicate the identity effect with zero
+  parse loss (named 0.610 / 0.613, blinded 0.500 / 0.500). Both Anthropic arms
+  are invalid: they ran at `max_tokens=400` and the parse failures are
+  condition-dependent (haiku lost 228/300 blinded against 116/300 named), so the
+  surviving rows are a non-random subset. The budget is fixed (`463d541`, now
+  1024); the arms need re-running before any multi-judge quantity here becomes
+  computable, so `n_judges` is still effectively 1.
 
-  Note also that `claude-sonnet-5-5` currently scores *higher* blinded (0.727)
-  than named (0.696). If that survives a clean re-run it is a counter-example to
-  Finding 4's companion result in `exp02`, and it is recorded here so the re-run
-  cannot be read as confirmatory.
+  `claude-sonnet-5-5` scores higher blinded (0.727) than named (0.696). If that
+  holds after a clean re-run it contradicts the `exp02` result.
 - **Single seed, single split.** n = 300 from one `cold_one` split, seed 0.
 - **One ML family.** ECFP4 + gradient boosting at accuracy 0.613; a stronger
   base model could change both the override and the deferral comparison.

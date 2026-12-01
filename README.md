@@ -9,34 +9,29 @@ All numbers below are produced by scripts in `experiments/` and verified by
 `experiments/exp07_provenance_audit.py` (24/24 checks pass). Results that
 contradicted our hypotheses are reported as such.
 
-> **Status: interim, and single-seed throughout.** This is a working repository,
-> not a paper. Two of the five judge arms in §5.1 are **void** because of a
-> token-budget defect found on 1 Dec and disclosed in place, and the project's
-> organising hypothesis was **falsified** in §5.3. Both are left visible. The
-> narrative write-up is `paper/working_notes_ddi.pdf`.
+**Status: interim.** Every result here is single-seed. Two of the five judge
+arms in §5.1 are invalid (token-budget defect, found 1 Dec), and the project's
+original hypothesis was falsified in §5.3. Write-up:
+`paper/working_notes_ddi.pdf`.
 
-### What is in here, in five lines
+### Summary of results
 
 1. A chemistry-free `degree_only` control reaches **AUROC 0.894** on the fully
-   inductive split under uniform negative sampling — higher than the model that
-   sees the molecules (0.720). The benchmark is substantially measuring how
-   well-studied a drug is.
-2. **No negative sampler fixes this**, and `exp05` shows why: the top-25 drugs
-   are a 100%-complete clique, so in the dense core there are no non-edges to
-   sample. It is a property of the graph, not of the sampler.
-3. The same pathology appears in a **second field**: on the Human CPI benchmark
-   a model never shown the protein scores 0.972 against 0.984 for the full model.
-4. LLM judges lose their advantage when drug identity is withheld — accuracy
-   falls to within 0.003 of chance in **three of five models**, with a
-   pseudonymised control ruling out "missing prompt field" as the cause. One
-   model goes the other way and that is reported, not dropped.
-5. Judge self-confidence is **indistinguishable from random** as a deferral
-   gate (AURC 0.401 vs. a random null of 0.387 [0.332, 0.444]), while the
-   classifier's own confidence is significantly better (0.258). A hybrid system
-   that defers on agent confidence is reading noise.
+   inductive split under uniform negative sampling, against 0.720 for the model
+   that sees the molecules (§2).
+2. No negative sampler removes this. The top-25 drugs form a 100%-complete
+   clique, so the dense core contains no non-edges to sample (§3).
+3. The same effect appears on the Human CPI benchmark: a model never shown the
+   protein reaches 0.972 against 0.984 for the full model (§4).
+4. Judge accuracy falls to within 0.003 of chance when drug identity is
+   withheld, in three of five models. A pseudonymised control rules out the
+   missing prompt field as the cause. One model does not show the effect (§5.1).
+5. Judge self-confidence is indistinguishable from random as a deferral gate
+   (AURC 0.401; random null 0.387, 95% range [0.332, 0.444]), while the
+   classifier's own confidence is better than random (0.258) (§5.4).
 
-The through-line: every one of these is a **control**, not a model. None of them
-requires a better model to be believed, and none is improved by one.
+Each of these is a control rather than a model result, so a stronger base model
+does not change them.
 
 ---
 
@@ -232,25 +227,22 @@ blinded accuracy is within 0.003 of chance while `pseudonymised` tracks
 `blinded` — the same signature as gpt-5.2, now across three independent
 families with zero parse loss.
 
-**Both Claude rows are invalid as they stand and must not be read as a
-counter-result yet.** They were produced with the Anthropic backend at
+**Both Claude rows are invalid.** They ran with the Anthropic backend at
 `max_tokens=400` (fixed in `463d541`, now 1024). Models that narrate before
-emitting JSON hit the cap mid-object, so the response truncated to unclosed
-JSON or returned empty, and `parse_verdict` scored it as a refusal. The loss is
-**condition-dependent** — haiku dropped 228/300 blinded against 116/300 named —
-so the surviving rows are a non-random subset, biased in exactly the direction
-that would *manufacture* a blinding effect. The haiku arm is void; the sonnet
-arm is weak evidence at best. Both are being re-run.
+emitting JSON hit the cap mid-object, so the response truncated to unclosed JSON
+or returned empty, and `parse_verdict` scored it as a refusal. The loss is
+condition-dependent: haiku lost 228/300 blinded against 116/300 named. The
+surviving rows are therefore not a random subset of the arm, and the bias runs
+towards a larger named-blinded gap. The haiku arm is unusable; the sonnet arm is
+weak. Both need re-running.
 
-That matters because `claude-sonnet-5-5` currently scores **higher** blinded
-(0.727) than named (0.696). If that survives a clean re-run it is a real
-counter-example and the claim weakens from "judges rely on name recall" to
-"some judges do". It is reported here rather than dropped, and the re-run is
-not conditioned on the outcome.
+`claude-sonnet-5-5` scores higher blinded (0.727) than named (0.696). If that
+holds after a clean re-run, the claim weakens from "judges rely on name recall"
+to "some judges do".
 
-This failure mode is the same one already found and fixed for the local ollama
-reasoning models (`"think": False` to stop reasoning tokens consuming the
-budget); it was missed on the Anthropic path until a cache audit on 1 Dec.
+The same failure was found and fixed earlier for the local ollama reasoning
+models (`"think": False`, to stop reasoning tokens consuming the budget). It was
+missed on the Anthropic path until a cache audit on 1 Dec.
 
 ### 5.2 Prompt sensitivity is a factor, not a hyperparameter (`exp02`, n = 40)
 
@@ -286,12 +278,11 @@ ML correctness once degree is conditioned on. Logistic models of `ml_correct`
 without). Degree alone is a *worse* predictor of ML correctness (AIC 403.5) than
 judge correctness alone (AIC 391.5), and degree is not significant in any model.
 
-**The hypothesis is false as stated**, and it had been the project's organising
-idea for several days. The judge carries information about where the classifier
-errs that is *not* explained by documentation frequency. §2–§4 stand on their own
-as benchmark-validity results and do not depend on it. What the coupling channel
-actually is — case difficulty, structural similarity to training pairs,
-interaction-type frequency — is open, and is the next experiment.
+The hypothesis is false as stated. The judge carries information about where the
+classifier errs that degree does not explain. §2–§4 do not depend on it and are
+unaffected. The coupling channel is unidentified; candidates are case
+difficulty, structural similarity to training pairs, and interaction-type
+frequency.
 
 #### Overriding is a wash, not a win
 
@@ -311,11 +302,10 @@ Paired accounting of the judge's departures from the ML prediction:
 | Precision of override | 0.573 |
 | **McNemar p** | **0.153** |
 
-The judge is more accurate overall, but **the gain is not significant**, and only
-57.3% of its overrides help. A system that rewrites 110 predictions to net 16
-correct answers is not obviously worth deploying, and the headline gap
-(0.613 → 0.667) conceals 47 freshly-broken cases. Differencing two accuracies
-would have reported "+5.4 points" and hidden all of it.
+The judge is more accurate overall, but the gain is not significant and only
+57.3% of its overrides help. The headline gap (0.613 → 0.667) is the net of 63
+repaired and 47 newly broken cases; reporting the difference of two accuracies
+would give "+5.4 points" and show neither.
 
 ### 5.4 Deferral must be compared at matched coverage
 
@@ -351,11 +341,9 @@ gates. Against a 5,000-draw random-ordering null (mean AURC 0.387, 95% range
 > than random. It is not, and the stronger claim is withdrawn. The defensible
 > statement is that it carries **no usable selective signal**.
 
-So the judge is the *more accurate predictor* but the *worse uncertainty
-estimator* — separable capabilities. A hybrid system that defers on agent
-confidence is reading noise and should read the classifier's own score instead.
-This is the most directly actionable result here, and it is the reverse of what
-selective-prediction intuition suggests.
+The judge is the more accurate predictor and the worse uncertainty estimator.
+These are separable capabilities, and a hybrid system that defers on agent
+confidence performs worse than one reading the classifier's own score.
 
 > **Invalid row — do not cite.** `judge_agreement` is meaningless at
 > `n_judges = 1`: the panel vote is always 0 or 1, so disagreement is identically
@@ -367,30 +355,26 @@ selective-prediction intuition suggests.
 
 ## 6. Status
 
-| Experiment | Question | Status | How far I'd trust it |
+| Experiment | Question | Status | Main qualification |
 |---|---|---|---|
-| `exp01` | degree leakage, 3 samplers × 3 regimes | complete | Moderate — large effect, but **one seed** |
-| `exp05` | graph saturation | complete | High — a counting argument over the graph, no model, no seed |
-| `exp06` | single-entity ablation on CPI | complete | Moderate–high — replicates the pathology in a second field |
-| `exp02` | identity ablation, 5 models × 3 conditions | complete; **2 of 5 arms void** | Moderate for the 3 clean models; **none** for the Claude arms (§5.1) |
-| `exp04` | conditional independence, override, deferral | complete | Low–moderate — n = 300, one seed, **one judge** |
-| `exp07` | provenance audit | **24/24 pass** | Checks stated numbers against raw files; does not check reasoning |
+| `exp01` | degree leakage, 3 samplers × 3 regimes | complete | one seed |
+| `exp05` | graph saturation | complete | none; a count over the graph, no model or seed involved |
+| `exp06` | single-entity ablation on CPI | complete | one seed |
+| `exp02` | identity ablation, 5 models × 3 conditions | complete; 2 of 5 arms invalid | Claude arms unusable (§5.1) |
+| `exp04` | conditional independence, override, deferral | complete | n = 300, one seed, one judge |
+| `exp07` | provenance audit | 24/24 pass | checks reported numbers against raw files; does not check reasoning |
 
-`stratum_matched` appears in §3 at 0.637 but was validated **separately** and is
-not in the committed `exp01` grid, which holds 18 rows over three samplers. It
-should not be read as a fourth column of that grid.
+`stratum_matched` appears in §3 at 0.637 but was validated separately. The
+committed `exp01` grid holds 18 rows over three samplers and does not include it.
 
-**Known gaps, in the order they'd change a conclusion:**
+**Known gaps**
 
-1. **Two judge arms are void** (§5.1). Until the Claude re-run lands there is
-   still effectively **one usable frontier judge**, so cross-provider error
-   correlation — central to §5.3 — remains untested, `judge_agreement` stays
-   uninterpretable, and the sonnet counter-example is unresolved.
-2. **Everything is seed 0.** No result here has been repeated across seeds.
-   Target is ≥ 5 before any of it is cited.
-3. **BioSNAP is downloaded but not run.** The degree result rests on one graph;
-   it should be shown on a second.
-4. **Literature metadata is unverified** (§8, `paper/notes/07` §B).
+1. **Two judge arms invalid** (§5.1), leaving one usable frontier judge.
+   Cross-provider error correlation (§5.3) is untested, `judge_agreement` is
+   uninterpretable, and the sonnet result is unresolved.
+2. **All results are seed 0.** Target is ≥ 5 seeds before citation.
+3. **BioSNAP downloaded, not run.** The degree result rests on one graph.
+4. **Literature metadata unverified** (§8, `paper/notes/07` §B).
 
 ---
 
@@ -416,9 +400,8 @@ printf 'OPENAI_API_KEY=...\nANTHROPIC_API_KEY=...\n' > .env     # gitignored
 ./venv/bin/python -I experiments/make_report.py               # -> paper/working_notes_ddi.pdf
 ```
 
-`exp07` is the one to run first if you are checking this work rather than
-extending it: it re-derives the headline numbers from the raw result files and
-fails loudly on drift. It currently reports **24/24**.
+`exp07` re-derives the headline numbers from the raw data files and exits
+non-zero on any mismatch. It currently reports **24/24**.
 
 **Controls:** seeds fixed and passed explicitly; `dataset_fingerprint()` hashes
 the exact rows; `pseudonym()` uses hashlib rather than Python's per-process
@@ -453,11 +436,10 @@ counted as failure, never coerced to a negative.
   constant rather than a measurement.
 - **"Indistinguishable from random" is not "equivalent to random."** The
   judge-confidence gate is under-powered at n = 300; a larger sample could
-  separate it in either direction. The stronger claim is not made.
-- **A measurement defect was found in this work and is disclosed, not patched
-  over** (§5.1). Affected arms are marked void and re-run rather than corrected
-  after the fact, because the parse loss was condition-dependent and the
-  surviving rows are not a random subset.
+  separate the two in either direction.
+- **Affected judge arms are re-run, not repaired** (§5.1). Dropping the
+  unparseable rows would not recover an unbiased estimate, because the parse
+  loss was condition-dependent.
 - **One model family** (gradient boosting on ECFP4). A GNN may extract more
   chemistry, but cannot lower the `degree_only` or `ligand_only` controls, which
   carry the argument.
@@ -482,11 +464,9 @@ paper/tables/   Markdown tables ready for a manuscript
 paper/working_notes_ddi.pdf   5-page interim write-up of everything above
 ```
 
-**Start here:** `paper/working_notes_ddi.pdf` for the narrative,
-`paper/notes/08_finding_override_and_deferral.md` for the falsified hypothesis,
-`experiments/exp07_provenance_audit.py` to check the numbers yourself.
+`paper/working_notes_ddi.pdf` is the write-up;
+`paper/notes/08_finding_override_and_deferral.md` covers the falsified
+hypothesis; `experiments/exp07_provenance_audit.py` checks the numbers.
 
-The response cache is committed deliberately. It is what makes the §5.1 defect
-auditable: the empty and mid-JSON-truncated bodies are in `results/judge_cache/`
-and the condition-dependent parse loss can be re-counted from them rather than
-taken on trust.
+The response cache is committed so the §5.1 parse loss can be recounted: the
+empty and truncated bodies are in `results/judge_cache/`.

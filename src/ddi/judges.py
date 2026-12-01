@@ -161,18 +161,18 @@ def _call_openai(model: str, system: str, prompt: str) -> str:
 def _call_anthropic(model: str, system: str, prompt: str) -> str:
     """Anthropic backend.
 
-    max_tokens was 400 for the first panel run and that was too small. Models
-    that narrate before emitting JSON hit the cap mid-object, so the response
-    either truncated to unclosed JSON (sonnet) or came back EMPTY (haiku), and
-    `parse_verdict` scored both as refusals.
+    max_tokens was 400 for the first panel run, which was too small: models that
+    narrate before emitting JSON hit the cap mid-object, so responses truncated
+    to unclosed JSON (sonnet) or returned empty (haiku) and `parse_verdict`
+    scored both as refusals.
 
-    The damage is not uniform noise: truncation rates differed BY CONDITION
-    (haiku lost 228/300 blinded vs 116/300 named), so the surviving rows are a
-    non-random subset and the per-condition accuracies computed from them are
-    selection-biased. This is the same failure already documented for ollama
-    reasoning models further down; it was fixed there and missed here.
+    Failure rates differed by condition (haiku: 228/300 blinded, 116/300 named),
+    so the surviving rows are a non-random subset and per-condition accuracies
+    computed from them are selection-biased. Arms produced under the old budget
+    need re-running; dropping the failed rows does not fix it.
 
-    Any Anthropic arm produced under the old budget must be re-run, not patched.
+    Same failure mode as the ollama reasoning models below, which set
+    "think": False for the same reason.
     """
     import anthropic
     client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
