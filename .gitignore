@@ -9,3 +9,5 @@ data/**/*.pkl
 davis_*.csv
 results/logs/*.jsonl
 
+!data/DDI/drugbank_drugs.csv
+!data/DDI/drugbank_positive_pairs.csv
