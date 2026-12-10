@@ -384,7 +384,8 @@ committed `exp01` grid holds 18 rows over three samplers and does not include it
 python3.12 -m venv venv && ./venv/bin/pip install -r requirements.txt
 printf 'OPENAI_API_KEY=...\nANTHROPIC_API_KEY=...\n' > .env     # gitignored
 
-# No API key needed for these three
+# No API key needed for these three. exp06 also needs data/DTI/human/, which is
+# not committed (see "Data" below).
 ./venv/bin/python -I experiments/exp01_negative_sampling.py   # ~15 min
 ./venv/bin/python -I experiments/exp05_saturation.py          # ~1 min
 ./venv/bin/python -I experiments/exp06_human_ligand_only.py   # ~2 min
@@ -400,6 +401,20 @@ printf 'OPENAI_API_KEY=...\nANTHROPIC_API_KEY=...\n' > .env     # gitignored
 ./venv/bin/python -I experiments/make_report.py               # -> paper/working_notes_ddi.pdf
 ```
 
+### Data
+
+| Path | In git | Used by |
+|---|---|---|
+| `data/DDI/drugbank_positive_pairs.csv`, `drugbank_drugs.csv` | yes | exp01, 02, 04, 05, 07 (`load_drugbank_positives()` falls back to TDC if absent) |
+| `data/DDI/name_cache.json` | yes | exp02 (PubChem name resolution) |
+| `data/DDI/chchminer/` | no (gitignored) | exp07 contamination check, skipped if absent |
+| `data/DTI/human/` | no (gitignored) | exp06, and the Human checks in exp07 (skipped if absent). Source: DrugBAN splits of Liu et al. 2015 |
+| `data/DTI/DAVIS/`, `davis_*.csv`, `data/*.tab` | no | nothing; unused downloads |
+
+The DrugBank-derived CSVs are redistributed here. Confirm that DrugBank's
+licence permits this before making the repository public or citing it as the
+data source.
+
 `exp07` re-derives the headline numbers from the raw data files and exits
 non-zero on any mismatch. It currently reports **24/24**.
 
@@ -410,7 +425,9 @@ randomised `hash()`; every LLM call is cached by SHA-256 of
 **never** cached — doing so once turned a transient outage into a permanently
 missing experimental arm.
 
-**Reporting rules:** no point estimate without a bootstrap CI; positive rate
+**Reporting rules:** accuracy and MCC carry a bootstrap CI; **AUROC and AUPRC
+currently do not** (`bootstrap_ci` handles hard-prediction metrics only), so the
+AUROC headlines in §2–§4 are point estimates from one seed. Positive rate
 reported beside accuracy to expose degenerate predictors (a judge answering "no"
 40/40 times scores 0.500 accuracy and MCC 0.000); unparseable judge output
 counted as failure, never coerced to a negative.
@@ -428,6 +445,17 @@ counted as failure, never coerced to a negative.
 - **Label noise is bounded, not eliminated.** ChCh-Miner contributes 4,901
   interactions absent from our positives, so **0.388%** of uniformly sampled
   negatives are demonstrably false negatives.
+- **Committed `exp01` results predate `stratum_matched`.** The script now runs
+  four samplers (24 cells); `results/exp01_negative_sampling.json` holds the
+  earlier three (18 rows). Re-running will change `table1`.
+- **Human random split may leak.** The 731 duplicate (compound, protein) rows can
+  fall on both sides of the random split, so the random-split AUROCs in §4 are
+  transductive. The `cold` row is the safer comparison.
+- **Judge sampling is not uniform across providers.** Ollama models run at
+  temperature 0 (`judges.py`); the OpenAI and Anthropic calls use API defaults,
+  and the cache keeps one sample per prompt.
+- **Name resolution is a selection effect.** `exp02` only uses drugs PubChem
+  resolves to a name, which skews towards well-documented drugs.
 - **Single seed** for the reported grid; repeat across ≥5 seeds before
   publication.
 - **The judge panel is effectively single-model.** §5.3–5.4 rest on one judge
