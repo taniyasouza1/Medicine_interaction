@@ -52,7 +52,15 @@ def binary_metrics(y_true, y_pred, y_score=None) -> dict:
 
 def bootstrap_ci(y_true, y_pred, metric: str = "accuracy",
                  n_boot: int = 2000, alpha: float = 0.05, seed: int = 0):
-    """Percentile bootstrap CI for a metric computed from hard predictions."""
+    """Percentile bootstrap CI for a metric computed from hard predictions.
+
+    Ranking metrics are rejected rather than silently mishandled: they need
+    scores, not labels, and `binary_metrics` does not return them when no score
+    is supplied. Use `bootstrap_score_ci` for those.
+    """
+    if metric in ("auroc", "auprc"):
+        raise ValueError(
+            f"{metric} needs scores, not hard predictions; use bootstrap_score_ci")
     rng = np.random.default_rng(seed)
     y_true = np.asarray(y_true)
     y_pred = np.asarray(y_pred)
@@ -61,9 +69,32 @@ def bootstrap_ci(y_true, y_pred, metric: str = "accuracy",
     for _ in range(n_boot):
         idx = rng.integers(0, n, n)
         yt, yp = y_true[idx], y_pred[idx]
-        if len(set(yt)) < 2 and metric in ("mcc", "auroc"):
+        if len(set(yt)) < 2 and metric == "mcc":
             continue
         vals.append(binary_metrics(yt, yp)[metric])
+    vals = np.array(vals)
+    return float(np.percentile(vals, 100 * alpha / 2)), float(np.percentile(vals, 100 * (1 - alpha / 2)))
+
+
+def bootstrap_score_ci(y_true, y_score, metric: str = "auroc",
+                       n_boot: int = 1000, alpha: float = 0.05, seed: int = 0):
+    """Percentile bootstrap CI for a ranking metric ('auroc' or 'auprc').
+
+    Resamples test rows with replacement; resamples containing a single class
+    are skipped because the metric is undefined there.
+    """
+    fn = {"auroc": roc_auc_score, "auprc": average_precision_score}[metric]
+    rng = np.random.default_rng(seed)
+    y_true = np.asarray(y_true)
+    y_score = np.asarray(y_score, dtype=float)
+    n = len(y_true)
+    vals = []
+    for _ in range(n_boot):
+        idx = rng.integers(0, n, n)
+        yt = y_true[idx]
+        if len(set(yt)) < 2:
+            continue
+        vals.append(fn(yt, y_score[idx]))
     vals = np.array(vals)
     return float(np.percentile(vals, 100 * alpha / 2)), float(np.percentile(vals, 100 * (1 - alpha / 2)))
 
@@ -162,7 +193,9 @@ def risk_coverage_curve(y_true, y_pred, confidence):
 def area_under_risk_coverage(y_true, y_pred, confidence) -> float:
     """Lower is better. Summarises the whole risk-coverage curve in one number."""
     cov, risk = risk_coverage_curve(y_true, y_pred, confidence)
-    return float(np.trapz(risk, cov))
+    # np.trapz was removed in NumPy 2.0 in favour of np.trapezoid.
+    trapezoid = getattr(np, "trapezoid", None) or np.trapz
+    return float(trapezoid(risk, cov))
 
 
 def risk_at_coverage(y_true, y_pred, confidence, coverage: float) -> float:

@@ -136,6 +136,13 @@ def main():
     ap.add_argument("--out", default="", help="suffix for output files")
     ap.add_argument("--prompts", default="conservative,neutral,balanced_prior",
                     help="comma-separated prompt variants to sweep")
+    ap.add_argument("--temperature", type=float, default=None,
+                    help="pin sampling temperature on every backend. Omitted, "
+                         "hosted models use the provider default and ollama uses "
+                         "0.0, which is how the committed results were produced. "
+                         "Setting it changes the cache key, so hosted arms are "
+                         "re-called rather than reusing draws at another "
+                         "temperature.")
     args = ap.parse_args()
 
     load_env()
@@ -163,7 +170,8 @@ def main():
             for r in ev.itertuples():
                 d1 = drug_record(r.drug1, info)
                 d2 = drug_record(r.drug2, info)
-                v = ask_judge(model, condition, d1, d2, prompt_variant=variant)
+                v = ask_judge(model, condition, d1, d2, prompt_variant=variant,
+                              temperature=args.temperature)
                 records.append({
                     **v.as_dict(),
                     "y_true": int(r.y),
@@ -201,6 +209,8 @@ def main():
 
     summary = pd.DataFrame(rows)
     out = REPO / "results" / f"exp02_{sfx}_summary.json"
+    meta = {**meta, "temperature": args.temperature,
+            "models": models, "prompt_variants": variants}
     out.write_text(json.dumps({"meta": meta, "results": rows}, indent=2))
 
     cols = ["model", "prompt_variant", "condition", "n", "accuracy", "accuracy_ci_low",

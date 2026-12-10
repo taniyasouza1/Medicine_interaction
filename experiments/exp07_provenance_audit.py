@@ -43,6 +43,8 @@ def main():
     f = "results/exp01_negative_sampling.json"
     if os.path.exists(f):
         d = pd.DataFrame(json.load(open(f))["results"])
+        if "seed" in d.columns:
+            d = d[d.seed == 0]
         r = d[(d.negative_sampler == "uniform") & (d.split_regime == "cold_both")]
         check("exp01 degree_only AUROC (uniform/cold_both)",
               float(r[r.features == "degree_only"].auroc.iloc[0]), 0.894, 1e-3)
@@ -123,8 +125,12 @@ def main():
         from statsmodels.stats.contingency_tables import mcnemar
 
         # p > 0.05: the 0.613 -> 0.667 accuracy gap is not significant.
+        # exact=False matches src/ddi/evaluate.override_report, which switches to
+        # the asymptotic test once the discordant count reaches 25 (here 110).
+        # The exact test gives 0.1523 on the same table; the conclusion is the
+        # same either way, but the audit must check the test actually reported.
         check("exp04 McNemar p (override not significant)",
-              float(mcnemar([[0, harm], [benef, 0]], exact=True).pvalue), 0.1527, 1e-3)
+              float(mcnemar([[0, harm], [benef, 0]], exact=False).pvalue), 0.15266, 1e-4)
 
         err = (d.ml_correct == 0).to_numpy().astype(float)
 

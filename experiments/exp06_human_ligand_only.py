@@ -47,7 +47,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.ddi.evaluate import binary_metrics, bootstrap_ci
+from src.ddi.evaluate import binary_metrics, bootstrap_ci, bootstrap_score_ci
 
 from rdkit import Chem, RDLogger
 from rdkit.Chem import rdFingerprintGenerator
@@ -110,6 +110,8 @@ def run_split(name, tr, te):
         pred = (score >= 0.5).astype(int)
         m = binary_metrics(te.Y.values, pred, score)
         lo, hi = bootstrap_ci(te.Y.values, pred, "accuracy", n_boot=2000, seed=SEED)
+        m["auroc_ci"] = list(bootstrap_score_ci(te.Y.values, score, "auroc", n_boot=500, seed=SEED))
+        m["auprc_ci"] = list(bootstrap_score_ci(te.Y.values, score, "auprc", n_boot=500, seed=SEED))
         m.update(split=name, features=fname, accuracy_ci=[lo, hi],
                  n_train=len(tr), n_test=len(te))
         rows.append(m)
@@ -136,6 +138,18 @@ def main():
         print(f"\n[{split}] train={len(tr)} test={len(te)} "
               f"test_pos_rate={te.Y.mean():.3f}")
         all_rows += run_split(split, tr, te)
+
+        # Leakage control: drop duplicate rows, and drop test rows whose exact
+        # (compound, protein) pair also occurs in train. The original rows
+        # above are kept so earlier numbers stay comparable.
+        key = lambda d: list(zip(d.SMILES, d.Protein))
+        tr_d = tr.drop_duplicates(["SMILES", "Protein"])
+        te_d = te.drop_duplicates(["SMILES", "Protein"])
+        seen = set(key(tr_d))
+        te_d = te_d[[k not in seen for k in key(te_d)]]
+        print(f"[{split}_dedup] train={len(tr_d)} test={len(te_d)} "
+              f"(removed {len(te) - len(te_d)} test rows)")
+        all_rows += run_split(f"{split}_dedup", tr_d, te_d)
 
     out = {
         "n_rows": int(len(full)), "n_compounds": int(full.SMILES.nunique()),
